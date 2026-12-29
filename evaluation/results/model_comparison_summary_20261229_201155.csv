@@ -1,0 +1,4 @@
+﻿model,files_ok,files_failed,reference_tokens,S,D,I,total_errors,corpus_wer_percent,mean_file_wer_percent,audio_seconds,transcription_seconds,model_load_seconds,audio_seconds_per_processing_second
+base,5,0,907,94,435,12,541,59.647,66.527,154.495,11.939,4.313,12.94
+small,5,0,907,71,469,3,543,59.868,59.622,154.495,28.648,1.46,5.393
+medium,5,0,907,54,464,2,520,57.332,57.448,154.495,59.669,5.702,2.589

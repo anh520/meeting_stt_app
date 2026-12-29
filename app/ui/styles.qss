@@ -1,0 +1,1187 @@
+
+/* =========================================
+   GHIHOP AI - LIGHT THEME
+   Giao diện dựa trên bản HTML demo
+   ========================================= */
+
+* {
+    font-family: "Be Vietnam Pro", "Segoe UI";
+    outline: none;
+}
+
+/* Cửa sổ chính */
+QMainWindow {
+    background-color: #F2F3F8;
+}
+
+/* =========================================
+   SIDEBAR
+   ========================================= */
+
+#sidebar {
+    background-color: #FFFFFF;
+    border: none;
+    border-right: 1px solid #E4E6F0;
+}
+
+#logo {
+    color: #15162B;
+    font-size: 20px;
+    font-weight: bold;
+    padding: 8px 5px 18px 5px;
+}
+
+#newMeetingButton {
+    background-color: #3A36D6;
+    color: white;
+    border: none;
+    border-radius: 9px;
+    padding: 12px 10px;
+    font-size: 13px;
+    font-weight: bold;
+    text-align: center;
+}
+
+#newMeetingButton:hover {
+    background-color: #2925B5;
+}
+
+#sidebarSeparator {
+    color: #E4E6F0;
+    background-color: #E4E6F0;
+    max-height: 1px;
+    border: none;
+    margin-top: 8px;
+    margin-bottom: 8px;
+}
+
+/* Nút điều hướng */
+#navButton {
+    background-color: transparent;
+    color: #5A5D78;
+    border: none;
+    border-radius: 8px;
+    text-align: left;
+    padding: 12px 10px;
+    font-size: 13px;
+}
+
+#navButton:hover {
+    background-color: #F5F4FE;
+    color: #3A36D6;
+}
+
+#navButton:checked {
+    background-color: #ECEBFD;
+    color: #3A36D6;
+    font-weight: bold;
+}
+
+#sidebarFooter {
+    color: #8E91AA;
+    font-size: 11px;
+    padding: 12px 5px;
+    border-top: 1px solid #E4E6F0;
+}
+
+/* =========================================
+   MAIN CONTENT
+   ========================================= */
+
+#mainContent {
+    background-color: #F2F3F8;
+}
+
+/* Tiêu đề */
+#pageTitle {
+    color: #15162B;
+    font-size: 25px;
+    font-weight: bold;
+}
+
+#pageSubtitle {
+    color: #5A5D78;
+    font-size: 13px;
+}
+
+#sectionTitle {
+    color: #15162B;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+/* =========================================
+   CARD
+   ========================================= */
+
+#statCard,
+#uploadCard {
+    background-color: #FFFFFF;
+    border: 1px solid #E4E6F0;
+    border-radius: 12px;
+    padding: 15px;
+}
+
+#statNumber {
+    color: #3A36D6;
+    font-size: 25px;
+    font-weight: bold;
+}
+
+#statDescription {
+    color: #5A5D78;
+    font-size: 12px;
+}
+
+#emptyMessage {
+    color: #8E91AA;
+    font-size: 14px;
+    padding: 40px;
+}
+
+/* =========================================
+   BUTTON
+   ========================================= */
+
+#primaryButton {
+    background-color: #3A36D6;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 9px;
+    padding: 11px 18px;
+    font-weight: bold;
+    font-size: 13px;
+}
+
+#primaryButton:hover {
+    background-color: #2925B5;
+}
+
+#primaryButton:disabled {
+    background-color: #B9B8E8;
+    color: #FFFFFF;
+}
+
+/* =========================================
+   FILE UPLOAD
+   ========================================= */
+
+#fileLabel {
+    color: #5A5D78;
+    font-size: 13px;
+}
+
+/* =========================================
+   TEXT EDITOR
+   ========================================= */
+
+QTextEdit {
+    background-color: #FFFFFF;
+    color: #15162B;
+    border: 1px solid #E4E6F0;
+    border-radius: 9px;
+    padding: 12px;
+    font-size: 13px;
+    selection-background-color: #ECEBFD;
+    selection-color: #3A36D6;
+}
+
+QTextEdit:focus {
+    border: 1px solid #3A36D6;
+}
+
+/* =========================================
+   INPUT
+   ========================================= */
+
+QLineEdit {
+    background-color: #FFFFFF;
+    color: #15162B;
+    border: 1px solid #E4E6F0;
+    border-radius: 8px;
+    padding: 9px 11px;
+    font-size: 13px;
+}
+
+QLineEdit:focus {
+    border: 1px solid #3A36D6;
+}
+
+/* =========================================
+   COMBOBOX
+   ========================================= */
+
+QComboBox {
+    background-color: #FFFFFF;
+    color: #15162B;
+    border: 1px solid #E4E6F0;
+    border-radius: 8px;
+    padding: 9px;
+    font-size: 13px;
+}
+
+QComboBox:hover {
+    border: 1px solid #3A36D6;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #FFFFFF;
+    color: #15162B;
+    selection-background-color: #ECEBFD;
+    selection-color: #3A36D6;
+    border: 1px solid #E4E6F0;
+}
+
+/* =========================================
+   CHECKBOX
+   ========================================= */
+
+QCheckBox {
+    color: #5A5D78;
+    spacing: 8px;
+    font-size: 13px;
+}
+
+QCheckBox::indicator {
+    width: 16px;
+    height: 16px;
+}
+
+QCheckBox::indicator:unchecked {
+    border: 1px solid #C9CAD8;
+    border-radius: 4px;
+    background-color: #FFFFFF;
+}
+
+QCheckBox::indicator:checked {
+    border: 1px solid #3A36D6;
+    border-radius: 4px;
+    background-color: #3A36D6;
+}
+
+/* =========================================
+   SCROLLBAR
+   ========================================= */
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 8px;
+    margin: 0;
+}
+
+QScrollBar::handle:vertical {
+    background: #D5D6E2;
+    border-radius: 4px;
+    min-height: 25px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: #A9AABD;
+}
+
+QScrollBar::add-line:vertical,
+QScrollBar::sub-line:vertical {
+    height: 0;
+}
+
+/* =========================================
+   BỔ SUNG CHO KHUNG GIAO DIỆN MỚI
+   ========================================= */
+
+/* Khu vực nội dung */
+#mainContent {
+    background-color: #F2F3F8;
+}
+
+/* Nút điều hướng */
+#navButton {
+    min-height: 20px;
+}
+
+/* Hiệu ứng khi di chuột */
+#navButton:hover {
+    background-color: #F5F4FE;
+    color: #3A36D6;
+}
+
+/* Trạng thái trang đang được chọn */
+#navButton:checked {
+    background-color: #ECEBFD;
+    color: #3A36D6;
+    font-weight: bold;
+}
+
+/* Trang chờ chức năng */
+#pageTitle {
+    color: #15162B;
+    font-size: 25px;
+    font-weight: bold;
+}
+
+#pageSubtitle {
+    color: #5A5D78;
+    font-size: 13px;
+}
+
+
+/* =========================================
+   HOME VIEW - DESKTOP DASHBOARD
+   ========================================= */
+
+#homeScroll,
+#homeContent {
+    background-color: #F2F3F8;
+}
+
+#homeTitle {
+    color: #15162B;
+    font-size: 25px;
+    font-weight: bold;
+}
+
+#homeSubtitle {
+    color: #5A5D78;
+    font-size: 13px;
+}
+
+/* Thẻ thống kê */
+
+#homeStatCard {
+    background-color: #FFFFFF;
+    border: 1px solid #E4E6F0;
+    border-radius: 12px;
+}
+
+#homeStatValue {
+    color: #3A36D6;
+    font-size: 25px;
+    font-weight: bold;
+}
+
+#homeStatTitle {
+    color: #15162B;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+#homeStatDescription {
+    color: #8E91AA;
+    font-size: 11px;
+}
+
+/* Các khu vực nội dung */
+
+#homeSectionCard {
+    background-color: #FFFFFF;
+    border: 1px solid #E4E6F0;
+    border-radius: 12px;
+}
+
+#homeSectionTitle {
+    color: #15162B;
+    font-size: 15px;
+    font-weight: bold;
+}
+
+/* Thao tác nhanh */
+
+#homeActionRecord,
+#homeActionUpload {
+    background-color: #F5F4FE;
+    color: #3A36D6;
+    border: 1px solid #E4E6F0;
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+#homeActionRecord:hover,
+#homeActionUpload:hover {
+    background-color: #ECEBFD;
+    border: 1px solid #3A36D6;
+}
+
+/* Nút xem tất cả */
+
+#homeTextButton {
+    background-color: transparent;
+    color: #3A36D6;
+    border: none;
+    font-size: 12px;
+    font-weight: bold;
+    padding: 5px;
+}
+
+#homeTextButton:hover {
+    background-color: #ECEBFD;
+    border-radius: 5px;
+}
+
+/* Cuộc họp gần đây */
+
+#homeMeetingRow {
+    background-color: transparent;
+    border-bottom: 1px solid #E4E6F0;
+}
+
+#homeMeetingName {
+    color: #15162B;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+#homeMeetingInformation {
+    color: #8E91AA;
+    font-size: 11px;
+}
+
+/* Nội dung trống */
+
+#homeEmptyMessage {
+    color: #8E91AA;
+    font-size: 12px;
+    padding: 12px;
+}
+
+
+/* UPLOAD VIEW */
+
+#uploadFilePath {
+    color: #8E91AA;
+    font-size: 11px;
+}
+
+#secondaryButton {
+    background-color: #FFFFFF;
+    color: #5A5D78;
+    border: 1px solid #E4E6F0;
+    border-radius: 9px;
+    padding: 11px 18px;
+    font-size: 13px;
+}
+
+#secondaryButton:hover {
+    background-color: #F5F4FE;
+    color: #3A36D6;
+    border-color: #3A36D6;
+}
+
+QProgressBar {
+    background-color: #ECEBFD;
+    border: none;
+    border-radius: 5px;
+    height: 9px;
+    text-align: center;
+}
+
+QProgressBar::chunk {
+    background-color: #3A36D6;
+    border-radius: 5px;
+}
+
+
+/* =========================================
+   HOME VIEW - DASHBOARD DESIGN
+   ========================================= */
+
+#homeView,
+#homeScroll,
+#homeContent {
+    background-color: #F2F3F8;
+}
+
+/* Header */
+
+#homeTitle {
+    color: #15162B;
+    font-size: 27px;
+    font-weight: bold;
+}
+
+#homeSubtitle {
+    color: #5A5D78;
+    font-size: 13px;
+}
+
+#homeDateLabel {
+    background-color: #FFFFFF;
+    color: #30324D;
+    border: 1px solid #E4E6F0;
+    border-radius: 9px;
+    padding: 9px 15px;
+    font-size: 12px;
+}
+
+/* Statistics cards */
+
+#homeStatCard {
+    background-color: #FFFFFF;
+    border: 1px solid #E4E6F0;
+    border-radius: 14px;
+}
+
+#homeStatValue {
+    color: #15162B;
+    font-size: 25px;
+    font-weight: bold;
+}
+
+#homeStatTitle {
+    color: #5A5D78;
+    font-size: 12px;
+}
+
+#homeStatIcon_purple {
+    background-color: #ECEBFD;
+    color: #5A36D6;
+    border-radius: 24px;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+#homeStatIcon_blue {
+    background-color: #E5F1FF;
+    color: #1684E8;
+    border-radius: 24px;
+    font-size: 25px;
+    font-weight: bold;
+}
+
+#homeStatIcon_indigo {
+    background-color: #E9EDFF;
+    color: #3A36D6;
+    border-radius: 24px;
+    font-size: 23px;
+    font-weight: bold;
+}
+
+#homeStatIcon_green {
+    background-color: #E2F5EC;
+    color: #15945A;
+    border-radius: 24px;
+    font-size: 23px;
+    font-weight: bold;
+}
+
+/* Main section cards */
+
+#homeSectionCard {
+    background-color: #FFFFFF;
+    border: 1px solid #E4E6F0;
+    border-radius: 14px;
+}
+
+#homeSectionTitle {
+    color: #15162B;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+/* Quick actions */
+
+#homeActionButton {
+    background-color: #F1F0FE;
+    color: #2925B5;
+    border: 1px solid #E4E0F7;
+    border-radius: 13px;
+    padding: 12px;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+#homeActionButton:hover {
+    background-color: #E9E7FC;
+    border: 1px solid #C7C1F5;
+}
+
+/* Text buttons */
+
+#homeTextButton {
+    background-color: transparent;
+    color: #3A36D6;
+    border: none;
+    padding: 5px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+#homeTextButton:hover {
+    color: #2925B5;
+}
+
+/* Recent meetings */
+
+#homeMeetingRow {
+    background-color: transparent;
+    border-bottom: 1px solid #E4E6F0;
+}
+
+#homeMeetingIcon {
+    background-color: #ECEBFD;
+    color: #3A36D6;
+    border-radius: 10px;
+    font-size: 19px;
+    font-weight: bold;
+}
+
+#homeMeetingName {
+    color: #15162B;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+#homeMeetingDetail {
+    color: #8E91AA;
+    font-size: 11px;
+}
+
+#homeMeetingStatus {
+    background-color: #E2F5EC;
+    color: #168451;
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 10px;
+}
+
+/* Todos */
+
+#homeTodoCheck {
+    color: #30324D;
+    font-size: 12px;
+    spacing: 7px;
+}
+
+#homeTodoCheck::indicator {
+    width: 16px;
+    height: 16px;
+}
+
+#homeTodoCheck::indicator:unchecked {
+    background-color: #FFFFFF;
+    border: 1px solid #A9AEC1;
+    border-radius: 4px;
+}
+
+#homeTodoCheck::indicator:checked {
+    background-color: #3A36D6;
+    border: 1px solid #3A36D6;
+    border-radius: 4px;
+}
+
+#homeTodoDeadline {
+    background-color: #F0F1F6;
+    color: #5A5D78;
+    border-radius: 5px;
+    padding: 4px 7px;
+    font-size: 10px;
+}
+
+/* Empty states and chart */
+
+#homeEmptyMessage,
+#homeChartPlaceholder {
+    color: #8E91AA;
+    font-size: 12px;
+    padding: 12px;
+}
+
+/* Scrollbar */
+
+#homeScroll QScrollBar:vertical {
+    background: transparent;
+    width: 8px;
+}
+
+#homeScroll QScrollBar::handle:vertical {
+    background: #D5D6E2;
+    border-radius: 4px;
+    min-height: 25px;
+}
+
+/* =========================================
+   UPLOAD VIEW - GIAO DIỆN TẢI TỆP
+   ========================================= */
+
+#uploadPageTitle {
+    color: #15162B;
+    font-size: 25px;
+    font-weight: bold;
+}
+
+#uploadPageSubtitle {
+    color: #5A5D78;
+    font-size: 13px;
+}
+
+#uploadDropZone {
+    background-color: #FFFFFF;
+    border: 2px dashed #C9C7F4;
+    border-radius: 14px;
+}
+
+#uploadDropZone:hover {
+    background-color: #F8F7FF;
+    border-color: #3A36D6;
+}
+
+#uploadCloudIcon {
+    color: #3A36D6;
+    font-size: 38px;
+    font-weight: bold;
+}
+
+#uploadDropTitle {
+    color: #15162B;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+#uploadHint {
+    color: #8E91AA;
+    font-size: 12px;
+}
+
+#uploadFileCard,
+#uploadFormCard {
+    background-color: #FFFFFF;
+    border: 1px solid #E4E6F0;
+    border-radius: 12px;
+}
+
+#uploadFileIcon {
+    background-color: #ECEBFD;
+    color: #3A36D6;
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 22px;
+}
+
+#uploadFileName {
+    color: #15162B;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+#uploadSectionTitle {
+    color: #15162B;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+#uploadFieldLabel {
+    color: #5A5D78;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+#uploadWaveform {
+    background-color: #F5F4FE;
+    border-radius: 8px;
+}
+
+#uploadWaveBar {
+    background-color: #7773E8;
+    border-radius: 3px;
+}
+
+
+/* =========================================
+   HISTORY VIEW - LỊCH SỬ CUỘC HỌP
+   ========================================= */
+
+/* Nền màn hình */
+HistoryView {
+    background-color: #F2F3F8;
+}
+
+/* Thẻ cuộc họp */
+#historyMeetingCard {
+    background-color: #FFFFFF;
+    border: 1px solid #E4E6F0;
+    border-radius: 12px;
+}
+
+#historyMeetingCard:hover {
+    border: 1px solid #C7C3F2;
+    background-color: #FCFBFF;
+}
+
+/* Biểu tượng cuộc họp */
+#historyMeetingIcon {
+    background-color: #ECEBFD;
+    color: #3A36D6;
+    border-radius: 10px;
+    font-size: 19px;
+    font-weight: bold;
+}
+
+/* Tên cuộc họp */
+#historyMeetingTitle {
+    color: #15162B;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+/* Ngày tạo và thời lượng */
+#historyMeetingMeta {
+    color: #8E91AA;
+    font-size: 11px;
+}
+
+/* Trạng thái đã phiên âm */
+#historyStatusDone {
+    background-color: #E2F5EC;
+    color: #168451;
+    border-radius: 6px;
+    padding: 6px 9px;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+/* Trạng thái chưa phiên âm */
+#historyStatusPending {
+    background-color: #FFF3DC;
+    color: #A66A12;
+    border-radius: 6px;
+    padding: 6px 9px;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+/* Các nút trong màn hình lịch sử */
+HistoryView QPushButton {
+    background-color: #FFFFFF;
+    color: #5A5D78;
+    border: 1px solid #E4E6F0;
+    border-radius: 7px;
+    padding: 7px 12px;
+    font-size: 12px;
+}
+
+HistoryView QPushButton:hover {
+    background-color: #ECEBFD;
+    color: #3A36D6;
+    border-color: #C7C3F2;
+}
+
+HistoryView QPushButton:pressed {
+    background-color: #E1DFFE;
+}
+
+/* Thanh tìm kiếm và bộ lọc */
+HistoryView QLineEdit,
+HistoryView QComboBox {
+    min-height: 25px;
+}
+
+/* Danh sách cuộc họp */
+HistoryView QScrollArea {
+    background-color: transparent;
+    border: none;
+}
+
+HistoryView QScrollArea QWidget {
+    background-color: transparent;
+}
+
+/* Thông báo khi chưa có cuộc họp */
+HistoryView QLabel#pageSubtitle {
+    color: #8E91AA;
+}
+
+
+/* =========================================
+   HISTORY - DATE FILTER & PAGINATION
+   ========================================= */
+
+HistoryView QDateEdit,
+HistoryView QComboBox {
+    background-color: #FFFFFF;
+    color: #15162B;
+    border: 1px solid #E4E6F0;
+    border-radius: 8px;
+    padding: 7px 10px;
+    min-height: 25px;
+}
+
+HistoryView QDateEdit:hover,
+HistoryView QComboBox:hover {
+    border-color: #C7C3F2;
+}
+
+HistoryView QDateEdit:focus,
+HistoryView QComboBox:focus {
+    border: 1px solid #3A36D6;
+}
+
+HistoryView QPushButton:disabled {
+    background-color: #F2F3F8;
+    color: #A5A7B8;
+    border-color: #E4E6F0;
+}
+
+HistoryView QDateEdit::drop-down,
+HistoryView QComboBox::drop-down {
+    border: none;
+    width: 25px;
+}
+
+QLineEdit,
+QComboBox,
+QSpinBox {
+    min-height: 42px;
+    padding-left: 12px;
+    padding-right: 12px;
+    border: 1px solid #DDE2F0;
+    border-radius: 9px;
+    background-color: #FFFFFF;
+    color: #172033;
+}
+
+QLineEdit:focus,
+QComboBox:focus,
+QSpinBox:focus {
+    border: 1px solid #4338CA;
+}
+
+QLabel#uploadFieldLabel {
+    color: #53617D;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+
+/* =========================================
+   RECORD VIEW - GIAO DIỆN GHI ÂM
+   ========================================= */
+
+#recordTabs {
+    background-color: transparent;
+    border: none;
+}
+
+#recordTabs::pane {
+    background-color: transparent;
+    border: none;
+    border-top: 1px solid #E4E6F0;
+}
+
+#recordTabs QTabBar::tab {
+    background-color: #FFFFFF;
+    color: #5A5D78;
+    border: 1px solid #E4E6F0;
+    border-bottom: none;
+    padding: 9px 18px;
+    margin-right: 4px;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    font-size: 12px;
+}
+
+#recordTabs QTabBar::tab:selected {
+    background-color: #ECEBFD;
+    color: #3A36D6;
+    font-weight: bold;
+}
+
+#recordStatusBadge {
+    color: #5A5D78;
+    font-size: 12px;
+    padding: 5px 10px;
+}
+
+#recorderArea {
+    background-color: transparent;
+    border: none;
+}
+
+#recordTimer {
+    color: #15162B;
+    font-size: 44px;
+    font-weight: bold;
+    padding: 8px;
+}
+
+#liveContentCard {
+    background-color: #FFFFFF;
+    border: 1px solid #E4E6F0;
+    border-radius: 12px;
+}
+
+#participantItem {
+    color: #30324D;
+    font-size: 12px;
+    padding: 4px 0;
+}
+
+#dangerButton {
+    background-color: #DC3545;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 25px;
+    min-width: 54px;
+    min-height: 54px;
+    max-width: 54px;
+    max-height: 54px;
+    font-size: 16px;
+}
+
+#dangerButton:hover {
+    background-color: #C82333;
+}
+
+#secondaryButton {
+    min-height: 42px;
+}
+
+#primaryButton {
+    min-height: 42px;
+}
+
+
+/* ===== RECORD PAGE ===== */
+
+#recordStatusBadge {
+    background-color: #FCE8EA;
+    color: #DC3545;
+    border-radius: 12px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+#recorderArea {
+    background: transparent;
+    border: none;
+}
+
+#recordTimer {
+    color: #17182D;
+    font-size: 48px;
+    font-weight: bold;
+    padding: 4px;
+}
+
+#liveContentCard {
+    background-color: #FFFFFF;
+    border: 1px solid #E3E5F0;
+    border-radius: 12px;
+}
+
+#liveContentCard QLabel {
+    background: transparent;
+}
+
+#participantItem {
+    color: #343650;
+    font-size: 13px;
+    padding: 5px;
+}
+
+#primaryButton {
+    min-height: 46px;
+    max-height: 48px;
+    border-radius: 9px;
+}
+
+#secondaryButton {
+    min-height: 46px;
+    max-height: 48px;
+    border-radius: 9px;
+}
+
+#dangerButton {
+    background-color: #DC3545;
+    color: white;
+    border: none;
+    border-radius: 27px;
+    min-width: 54px;
+    max-width: 54px;
+    min-height: 54px;
+    max-height: 54px;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+#dangerButton:hover {
+    background-color: #C82333;
+}
+
+
+/* =========================================
+   TRANG TÓM TẮT - GHIHỌP AI
+========================================= */
+
+#resultPage {
+    background-color: #f3f4f8;
+}
+
+#resultCard {
+    background-color: #ffffff;
+    border: 1px solid #e0e3ef;
+    border-radius: 13px;
+}
+
+#cardTitle {
+    color: #172554;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+#summaryText {
+    background-color: #ffffff;
+    border: none;
+    color: #26334d;
+    font-size: 13px;
+    padding: 4px;
+}
+
+#transcriptBox {
+    background-color: #ffffff;
+    border: none;
+    color: #172554;
+    font-size: 13px;
+    padding: 8px;
+    selection-background-color: #dcdafe;
+}
+
+#searchInput {
+    background-color: #ffffff;
+    border: 1px solid #dfe3ef;
+    border-radius: 8px;
+    padding: 9px 12px;
+    color: #26334d;
+}
+
+#searchInput:focus {
+    border: 1px solid #4038d8;
+}
+
+#resultPage QPushButton {
+    min-height: 34px;
+    padding: 4px 14px;
+    border-radius: 8px;
+}
+
+/* ===== Chỉnh cho giống bản demo ===== */
+QScrollArea, QScrollArea > QWidget > QWidget { background: #F2F3F8; border: none; }
+#liveContentCard QScrollArea, #liveContentCard QScrollArea > QWidget > QWidget { background: #FFFFFF; }
+#brandMark { background: #3A36D6; border-radius: 10px; }
+#brandName { color: #15162B; font-size: 15px; font-weight: bold; }
+#brandSub { color: #8E91AA; font-size: 12px; }
+#homeStatIcon_purple, #homeStatIcon_blue, #homeStatIcon_green, #homeStatIcon_orange { border-radius: 30px; font-size: 24px; }
+#homeStatValue { font-size: 28px; }
+#homeStatTitle { font-size: 13px; }
+#settingsCard { background: #FFFFFF; border: 1px solid #E4E6F0; border-radius: 12px; }
+#settingsCard QLabel, #settingsCard QCheckBox { background: transparent; font-size: 13px; color: #15162B; }
+
+#recordTabs::pane { border: none; }
+#recordTabs QTabBar::tab { border: none; border-radius: 8px; padding: 9px 18px; margin: 0 4px 10px 0; }
+#recordView #primaryButton, #recordView #secondaryButton, #primaryButton, #secondaryButton { border-radius: 24px; }
+#dangerButton { border-radius: 33px; font-size: 20px; min-width: 66px; min-height: 66px; padding: 0; }
+#homeActionButton { border-radius: 12px; font-size: 13px; font-weight: bold; }
+
+#filterChip { background: #FFFFFF; color: #5A5D78; border: 1px solid #E4E6F0; border-radius: 15px; padding: 6px 14px; }
+#filterChip:checked { background: #3A36D6; color: #FFFFFF; border-color: #3A36D6; }
+#settingsCard QPushButton { max-width: 200px; }

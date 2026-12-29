@@ -1,0 +1,32 @@
+# Mô hình tải về (rất nặng) - chỉ giữ .gitkeep
+models/*
+!models/.gitkeep
+
+# Dữ liệu sinh ra khi chạy app (ghi âm, biên bản, lịch sử)
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Môi trường ảo
+venv/
+.venv/
+env/
+
+# Biến môi trường / bí mật
+.env  
+
+# IDE
+.vscode/
+.idea/
+
+# Hệ điều hành / Office
+.DS_Store
+Thumbs.db
+~$*
+
+# Log
+*.log
