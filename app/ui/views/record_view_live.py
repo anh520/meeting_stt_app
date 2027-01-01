@@ -7,6 +7,7 @@ from pathlib import Path
 
 from collections import deque
 
+from app.ui import theme
 from PySide6.QtWidgets import QScrollArea
 
 from PySide6.QtCore import Qt, Signal, QTimer
@@ -84,9 +85,9 @@ class WaveformWidget(QWidget):
             y = center_y - bar_height / 2
 
             if self.active:
-                color = QColor("#4338CA")
+                color = QColor(theme.c("#4338CA"))
             else:
-                color = QColor("#B9B8E8")
+                color = QColor(theme.c("#B9B8E8"))
 
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(color)
@@ -136,21 +137,8 @@ class RecordView(QWidget):
 
     def setup_ui(self):
         root = QVBoxLayout(self)
-        root.setContentsMargins(30, 28, 30, 30)
-        root.setSpacing(16)
-
-        title = QLabel("Ghi âm cuộc họp")
-        title.setObjectName("uploadPageTitle")
-
-        subtitle = QLabel(
-            "Ghi âm trực tiếp hoặc tải tệp âm thanh "
-            "để chuyển thành văn bản."
-        )
-        subtitle.setObjectName("uploadPageSubtitle")
-        subtitle.setWordWrap(True)
-
-        root.addWidget(title)
-        root.addWidget(subtitle)
+        root.setContentsMargins(20, 14, 20, 12)
+        root.setSpacing(0)
 
         self.tabs = QTabWidget()
         self.tabs.setObjectName("recordTabs")
@@ -190,14 +178,14 @@ class RecordView(QWidget):
             "⇧  Tải tệp lên"
         )
 
-        root.addWidget(self.tabs)
+        root.addWidget(self.tabs, 1)
 
     
     def create_live_tab(self):
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(0, 8, 0, 8)
-        layout.setSpacing(12)
+        layout.setContentsMargins(0, 4, 0, 4)
+        layout.setSpacing(8)
 
         # ==========================================
         # 1. TÊN CUỘC HỌP VÀ TRẠNG THÁI
@@ -234,8 +222,8 @@ class RecordView(QWidget):
         recorder_area.setObjectName("recorderArea")
 
         recorder_layout = QVBoxLayout(recorder_area)
-        recorder_layout.setContentsMargins(20, 12, 20, 12)
-        recorder_layout.setSpacing(10)
+        recorder_layout.setContentsMargins(0, 0, 0, 0)
+        recorder_layout.setSpacing(2)
 
         # 1. Tạo đồng hồ
         self.timer_label = QLabel("00:00:00")
@@ -243,12 +231,12 @@ class RecordView(QWidget):
             Qt.AlignmentFlag.AlignCenter
         )
         self.timer_label.setObjectName("recordTimer")
-        self.timer_label.setMinimumHeight(75)
+        self.timer_label.setMinimumHeight(60)
 
         # 2. Tạo waveform
         self.waveform = WaveformWidget()
-        self.waveform.setMinimumHeight(55)
-        self.waveform.setMaximumHeight(65)
+        self.waveform.setMinimumHeight(36)
+        self.waveform.setMaximumHeight(48)
 
         # 3. Tạo thông báo
         self.record_hint = QLabel(
@@ -332,8 +320,8 @@ class RecordView(QWidget):
         transcript_card.setObjectName("liveContentCard")
 
         transcript_layout = QVBoxLayout(transcript_card)
-        transcript_layout.setContentsMargins(20, 18, 20, 18)
-        transcript_layout.setSpacing(12)
+        transcript_layout.setContentsMargins(16, 12, 16, 12)
+        transcript_layout.setSpacing(8)
 
         # Tiêu đề (đổi giữa "bản nháp" và "bản chính thức")
         self.transcript_title = QLabel(DRAFT_TITLE)
@@ -389,11 +377,11 @@ class RecordView(QWidget):
         # ----- Cột phải: Người tham gia -----
         participants_card = QFrame()
         participants_card.setObjectName("liveContentCard")
-        participants_card.setMinimumWidth(250)
+        participants_card.setMinimumWidth(280)
 
         participants_layout = QVBoxLayout(participants_card)
-        participants_layout.setContentsMargins(18, 16, 18, 16)
-        participants_layout.setSpacing(12)
+        participants_layout.setContentsMargins(14, 12, 14, 12)
+        participants_layout.setSpacing(8)
 
         participants_title = QLabel("Người tham gia")
         participants_title.setObjectName("uploadSectionTitle")
@@ -453,7 +441,9 @@ class RecordView(QWidget):
         self.status_label.setObjectName("uploadHint")
         self.status_label.setWordWrap(True)
 
-        layout.addWidget(self.status_label)
+        bottom_row = QHBoxLayout()
+        bottom_row.addWidget(self.status_label, 1)
+        layout.addLayout(bottom_row)
 
         # ==========================================
         # 6. NÚT PHIÊN ÂM SAU KHI KẾT THÚC
@@ -464,9 +454,7 @@ class RecordView(QWidget):
         self.transcribe_button.setObjectName("primaryButton")
         self.transcribe_button.setEnabled(False)
 
-        layout.addWidget(self.transcribe_button)
-
-        layout.addStretch()
+        bottom_row.addWidget(self.transcribe_button)
 
         # ==========================================
         # 7. KẾT NỐI SỰ KIỆN
@@ -572,6 +560,7 @@ class RecordView(QWidget):
                 recording_dir / f"meeting_{timestamp}.wav"
             )
 
+            self.recorder.sample_rate = theme.store.value("sample_rate", 16000, type=int)
             self.recorder.start(self.recording_path)
 
             # Bắt đầu worker nhận dạng song song với quá trình thu âm.
@@ -582,17 +571,18 @@ class RecordView(QWidget):
 
             self._detach_live_worker()
             self.clear_live_transcript()
-            self.live_worker = LiveTranscriptionWorker(
-                recorder=self.recorder,
-                model_size=model_size,
-                language=language,
-                sample_rate=self.recorder.sample_rate,
-                parent=self
-            )
-            self.live_worker.segment_ready.connect(self.append_live_segment)
-            self.live_worker.status_changed.connect(self.status_label.setText)
-            self.live_worker.error_occurred.connect(self.show_live_error)
-            self.live_worker.start()
+            if theme.store.value("live", True, type=bool):
+                self.live_worker = LiveTranscriptionWorker(
+                    recorder=self.recorder,
+                    model_size=model_size,
+                    language=language,
+                    sample_rate=self.recorder.sample_rate,
+                    parent=self
+                )
+                self.live_worker.segment_ready.connect(self.append_live_segment)
+                self.live_worker.status_changed.connect(self.status_label.setText)
+                self.live_worker.error_occurred.connect(self.show_live_error)
+                self.live_worker.start()
 
             self.elapsed_seconds = 0
             self.recording_state = "recording"

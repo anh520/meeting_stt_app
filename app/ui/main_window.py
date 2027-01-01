@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QSize
 
+from app.ui import theme
 from app.ui.icons import load_fonts, nav_icon, pixmap
 
 from app.ui.views.home_view import HomeView
@@ -40,9 +41,10 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         load_fonts()
+        theme.apply()
 
         self.setWindowTitle("GhiHọp AI - Trợ lý cuộc họp")
-        self.setMinimumSize(1100, 700)
+        self.setMinimumSize(1000, 640)
         self.resize(1280, 800)
 
         self.worker = None          # giữ tham chiếu để QThread không bị thu gom
@@ -107,6 +109,7 @@ class MainWindow(QMainWindow):
         for name, page_index, icon in navigation:
             button = QPushButton("  " + name)
             button.setIcon(nav_icon(icon))
+            button.icon_name = icon
             button.setIconSize(QSize(18, 18))
             button.setObjectName("navButton")
             button.setCheckable(True)
@@ -124,15 +127,20 @@ class MainWindow(QMainWindow):
 
         sidebar_layout.addStretch()
 
-        # Chân thanh bên
-        footer = QLabel(
-            "GhiHọp AI\nTrợ lý cuộc họp thông minh"
-        )
-        footer.setObjectName("sidebarFooter")
-        footer.setAlignment(
-            Qt.AlignmentFlag.AlignLeft
-        )
-        sidebar_layout.addWidget(footer)
+        # Chân thanh bên: thông tin app và nút đổi sáng/tối
+        footer = QHBoxLayout()
+        label = QLabel("GhiHọp AI\nDữ liệu lưu trên máy")
+        label.setObjectName("sidebarFooter")
+        self.theme_button = QPushButton("☾")
+        self.theme_button.setObjectName("themeButton")
+        self.theme_button.setFixedSize(32, 32)
+        self.theme_button.setToolTip("Chuyển chế độ sáng/tối")
+        self.theme_button.clicked.connect(
+            lambda: self.set_theme(dark=not theme.dark()))
+        footer.addWidget(label, 1)
+        footer.addWidget(self.theme_button)
+        sidebar_layout.addLayout(footer)
+        sidebar.setFixedWidth(228)
 
         main_layout.addWidget(sidebar)
 
@@ -151,6 +159,8 @@ class MainWindow(QMainWindow):
         self.result_view = ResultView()
         self.settings_view = SettingsView()
         self.settings_view.bind(self.upload_view)
+        self.settings_view.data_changed.connect(self.on_data_changed)
+        self.settings_view.theme_requested.connect(self.set_theme)
 
     # Thêm 5 trang vào QStackedWidget
         self.stack.addWidget(self.home_view)       # Index 0
@@ -159,7 +169,13 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.result_view)     # Index 3
         self.stack.addWidget(self.settings_view)   # Index 4
 
-        main_layout.addWidget(self.stack)
+        content = QWidget()
+        content.setObjectName("contentArea")
+        column = QVBoxLayout(content)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        column.addWidget(self.stack, 1)
+        main_layout.addWidget(content)
 
         # Nút thao tác nhanh trên Trang chủ
         self.home_view.open_record_requested.connect(
@@ -184,6 +200,10 @@ class MainWindow(QMainWindow):
         )
 
         # Kết nối chức năng Lịch sử
+        self.history_view.upload_button.clicked.connect(self.open_upload_page)
+        self.history_view.record_button.clicked.connect(lambda: self.change_page(1))
+        self.home_view.todo_toggled.connect(self.toggle_todo)
+        self.result_view.delete_requested.connect(self.delete_history_meeting)
         self.history_view.open_meeting_requested.connect(
             self.open_history_meeting
         )
@@ -297,8 +317,11 @@ class MainWindow(QMainWindow):
             meetings=len(meetings),
             duration=total_duration,
             transcribed=transcribed_count,
-            todos=0
+            todos=sum(not a.get("done") for m in meetings for a in m.action_items)
         )
+        todos = [(m.id, i, a, m.title) for m in meetings
+                 for i, a in enumerate(m.action_items)]
+        self.home_view.set_todos(sorted(todos, key=lambda t: bool(t[2].get("done"))))
 
         # 3b. Biểu đồ thời lượng họp 7 ngày gần nhất
         self.home_view.set_weekly_chart(meeting_records(meetings))
@@ -435,6 +458,37 @@ class MainWindow(QMainWindow):
             )
 
 
+    def set_theme(self, dark=None, accent=None):
+        """Đổi chế độ sáng/tối hoặc màu chủ đạo, lưu lại."""
+        if dark is not None:
+            theme.store.setValue("dark", dark)
+        if accent is not None:
+            theme.store.setValue("accent", accent)
+        theme.apply()
+        for button in self.nav_buttons:
+            button.setIcon(nav_icon(button.icon_name))
+        self.theme_button.setText("☀" if theme.dark() else "☾")
+        self.settings_view.sync_theme()
+        self.result_view.refresh_theme()
+        self.refresh_home_data()
+
+    def toggle_todo(self, meeting_id, index, done):
+        """Đánh dấu hoàn thành một việc và lưu lại."""
+        current = self.result_view.meeting
+        for meeting in Storage.load_all():
+            if meeting.id == meeting_id and index < len(meeting.action_items):
+                meeting.action_items[index]["done"] = done
+                Storage.save(meeting)
+                if current is not None and current.id == meeting_id:
+                    current.action_items = meeting.action_items
+        self.refresh_home_data()
+
+    def on_data_changed(self):
+        """Sau khi khôi phục hoặc xóa: bỏ cuộc họp đang mở để không ghi đè."""
+        self.result_view.meeting = None
+        self.result_view.setEnabled(False)
+        self.refresh_home_data()
+
     def delete_history_meeting(self, meeting_id):
         """Xóa cuộc họp sau khi người dùng xác nhận."""
 
@@ -452,6 +506,11 @@ class MainWindow(QMainWindow):
 
         try:
             Storage.delete(meeting_id)
+            current = self.result_view.meeting
+            if current is not None and current.id == meeting_id:
+                self.result_view.meeting = None
+                self.result_view.setEnabled(False)
+                self.change_page(2)
             self.refresh_home_data()
 
             QMessageBox.information(

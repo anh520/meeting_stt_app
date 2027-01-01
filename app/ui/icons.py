@@ -1,6 +1,7 @@
 """Icon nét mảnh giống bản HTML demo."""
 from pathlib import Path
 
+from app.ui import theme
 from PySide6.QtCore import QByteArray, Qt
 from PySide6.QtGui import QFontDatabase, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
@@ -19,6 +20,7 @@ PATHS = {
 
 
 def pixmap(name, color, size=18):
+    color = theme.c(color)
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
            f'stroke="{color}" stroke-width="2" stroke-linecap="round" '
            f'stroke-linejoin="round">{PATHS[name]}</svg>')

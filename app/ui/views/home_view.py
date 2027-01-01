@@ -6,6 +6,7 @@ from datetime import datetime
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QSizePolicy, QToolButton
+from PySide6.QtWidgets import QCheckBox
 from app.ui.icons import pixmap
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -26,6 +27,7 @@ from app.ui.views.weekly_chart import WeeklyDurationChart
 class HomeView(QWidget):
 
     # Tín hiệu điều hướng
+    todo_toggled = Signal(str, int, bool)
     open_record_requested = Signal()
     open_upload_requested = Signal()
     open_history_requested = Signal()
@@ -476,50 +478,22 @@ class HomeView(QWidget):
         return card
 
     def set_todos(self, todos):
-        """Hiển thị danh sách công việc."""
-
+        """todos: danh sách (meeting_id, vị trí, công việc, tên cuộc họp)."""
         self.clear_layout(self.todos_layout)
-
         if not todos:
-            self.todo_empty_label = QLabel(
-                "Chưa có công việc nào.\n"
-                "Các việc cần làm từ cuộc họp sẽ hiển thị tại đây."
-            )
-            self.todo_empty_label.setObjectName(
-                "homeEmptyMessage"
-            )
-            self.todo_empty_label.setAlignment(
-                Qt.AlignmentFlag.AlignCenter
-            )
-            self.todo_empty_label.setMinimumHeight(115)
-            self.todo_empty_label.setWordWrap(True)
-
-            self.todos_layout.addWidget(self.todo_empty_label)
-            return
-
-        for todo in todos[:5]:
-            row = QWidget()
-            row_layout = QHBoxLayout(row)
-            row_layout.setContentsMargins(2, 5, 2, 5)
-            row_layout.setSpacing(8)
-
-            checkbox = QCheckBox(todo.get("title", "Công việc"))
-            checkbox.setObjectName("homeTodoCheck")
-            checkbox.setChecked(
-                bool(todo.get("completed", False))
-            )
-
-            deadline = QLabel(todo.get("deadline", ""))
-            deadline.setObjectName("homeTodoDeadline")
-
-            row_layout.addWidget(checkbox, 1)
-            row_layout.addWidget(deadline)
-
-            self.todos_layout.addWidget(row)
-
-    # =================================================
-    # HELPER
-    # =================================================
+            label = QLabel("Chưa có công việc nào.")
+            label.setObjectName("homeEmptyMessage")
+            label.setMinimumHeight(115)
+            self.todos_layout.addWidget(label)
+        for meeting_id, index, item, title in todos[:6]:
+            text = str(item.get("task", ""))
+            box = QCheckBox(text if len(text) <= 48 else text[:47] + "…")
+            box.setToolTip(" · ".join(str(x) for x in (
+                text, item.get("assignee"), item.get("deadline"), title) if x))
+            box.setChecked(bool(item.get("done")))
+            box.clicked.connect(
+                lambda checked, m=meeting_id, i=index: self.todo_toggled.emit(m, i, checked))
+            self.todos_layout.addWidget(box)
 
     def clear_layout(self, layout):
         while layout.count():

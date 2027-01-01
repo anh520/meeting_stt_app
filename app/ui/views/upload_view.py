@@ -2,11 +2,12 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal, QUrl
+from PySide6.QtCore import Qt, Signal, QUrl, QTimer, QRegularExpression
+from PySide6.QtGui import QRegularExpressionValidator
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QPushButton, QFrame, QFileDialog,
-    QLineEdit, QComboBox, QSpinBox,
+    QLineEdit, QComboBox,
     QProgressBar, QMessageBox, QSizePolicy
 )
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
@@ -39,6 +40,51 @@ class DropZone(QFrame):
         event.acceptProposedAction()
 
 
+class SpeakerInput(QLineEdit):
+    """Ô nhập số người nói (1-20), luôn hiển thị con số đang chọn."""
+
+    valueChanged = Signal(int)
+    MINIMUM = 1
+    MAXIMUM = 20
+
+    def __init__(self, value=2, parent=None):
+        super().__init__(parent)
+        self._value = value
+        self.setText(str(value))
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setValidator(QRegularExpressionValidator(
+            QRegularExpression("[1-9]|1[0-9]|20"), self
+        ))
+        self.editingFinished.connect(self._commit)
+
+    def value(self):
+        return self._value
+
+    def setValue(self, value):
+        value = min(max(int(value), self.MINIMUM), self.MAXIMUM)
+        changed = value != self._value
+        self._value = value
+        self.setText(str(value))
+        if changed:
+            self.valueChanged.emit(value)
+
+    def stepBy(self, step):
+        self.setValue(self._value + step)
+
+    def _commit(self):
+        if self.text():
+            self.setValue(int(self.text()))
+
+    def focusInEvent(self, event):
+        super().focusInEvent(event)
+        QTimer.singleShot(0, self.selectAll)
+
+    def focusOutEvent(self, event):
+        super().focusOutEvent(event)
+        # Ô bị xóa trống thì hiện lại số trước đó.
+        self.setText(str(self._value))
+
+
 class UploadView(QWidget):
     """Giao diện tải tệp, nghe thử và gửi yêu cầu phiên âm."""
 
@@ -63,8 +109,14 @@ class UploadView(QWidget):
 
     def setup_ui(self):
         root = QVBoxLayout(self)
-        root.setContentsMargins(30, 28, 30, 30)
-        root.setSpacing(14)
+        root.setContentsMargins(0, 8, 0, 8)
+        root.setSpacing(10)
+
+        # Hai cột: tệp âm thanh bên trái, thông tin cuộc họp bên phải
+        body = QHBoxLayout()
+        body.setSpacing(12)
+        file_column = QVBoxLayout()
+        file_column.setSpacing(10)
 
         # Tiêu đề
         title = QLabel("Tải tệp âm thanh lên")
@@ -83,12 +135,11 @@ class UploadView(QWidget):
         # Khu vực chọn tệp
         self.drop_zone = DropZone()
         
-        self.drop_zone.setMinimumHeight(180)
-        self.drop_zone.setMaximumHeight(220)
+        self.drop_zone.setMinimumHeight(170)
         
         drop_layout = QVBoxLayout(self.drop_zone)
-        drop_layout.setContentsMargins(24, 30, 24, 30)
-        drop_layout.setSpacing(10)
+        drop_layout.setContentsMargins(20, 12, 20, 12)
+        drop_layout.setSpacing(8)
 
         upload_icon = QLabel("⇧")
         upload_icon.setObjectName("uploadCloudIcon")
@@ -110,11 +161,13 @@ class UploadView(QWidget):
         self.choose_button.setObjectName("primaryButton")
         self.choose_button.setCursor(Qt.CursorShape.PointingHandCursor)
 
+        drop_layout.addStretch()
         drop_layout.addWidget(upload_icon)
         drop_layout.addWidget(drop_title)
         drop_layout.addWidget(drop_hint)
         drop_layout.addWidget(self.choose_button, alignment=Qt.AlignmentFlag.AlignCenter)
-        root.addWidget(self.drop_zone)
+        drop_layout.addStretch()
+        file_column.addWidget(self.drop_zone, 1)
 
         # Thông tin tệp sau khi chọn
         self.file_card = QFrame()
@@ -173,8 +226,9 @@ class UploadView(QWidget):
             bar.setFixedHeight(height)
             wave_layout.addWidget(bar, alignment=Qt.AlignmentFlag.AlignVCenter)
         file_layout.addWidget(self.waveform)
-        root.addWidget(self.file_card)
+        file_column.addWidget(self.file_card)
         self.file_card.hide()
+        body.addLayout(file_column, 1)
 
         
         # Thông tin cuộc họp
@@ -182,8 +236,8 @@ class UploadView(QWidget):
         form_card.setObjectName("uploadFormCard")
 
         form_layout = QVBoxLayout(form_card)
-        form_layout.setContentsMargins(20, 18, 20, 20)
-        form_layout.setSpacing(14)
+        form_layout.setContentsMargins(18, 14, 18, 14)
+        form_layout.setSpacing(10)
 
         form_title = QLabel("Thông tin cuộc họp")
         form_title.setObjectName("uploadSectionTitle")
@@ -213,10 +267,23 @@ class UploadView(QWidget):
         self.model_combo.setCurrentIndex(2)
 
         # Số người nói
-        self.speaker_spin = QSpinBox()
-        self.speaker_spin.setRange(1, 20)
-        self.speaker_spin.setValue(2)
-        self.speaker_spin.setSuffix(" người")
+        self.speaker_spin = SpeakerInput(2)
+
+        speaker_box = QWidget()
+        speaker_row = QHBoxLayout(speaker_box)
+        speaker_row.setContentsMargins(0, 0, 0, 0)
+        speaker_row.setSpacing(6)
+        minus_button = QPushButton("−")
+        plus_button = QPushButton("+")
+        for button, step in ((minus_button, -1), (plus_button, 1)):
+            button.setObjectName("stepButton")
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.clicked.connect(
+                lambda _=False, s=step: self.speaker_spin.stepBy(s)
+            )
+        speaker_row.addWidget(minus_button)
+        speaker_row.addWidget(self.speaker_spin, 1)
+        speaker_row.addWidget(plus_button)
 
         # Thẻ cuộc họp
         self.tag_combo = QComboBox()
@@ -234,7 +301,7 @@ class UploadView(QWidget):
 
         form_grid = QGridLayout()
         form_grid.setHorizontalSpacing(18)
-        form_grid.setVerticalSpacing(14)
+        form_grid.setVerticalSpacing(8)
 
         # Tên cuộc họp chiếm toàn bộ chiều ngang
         form_grid.addWidget(
@@ -245,30 +312,32 @@ class UploadView(QWidget):
         # Hàng thứ hai
         form_grid.addWidget(
             self._field("Ngôn ngữ", self.language_combo),
-            1, 0
+            1, 0, 1, 2
         )
 
         form_grid.addWidget(
             self._field("Mô hình nhận dạng", self.model_combo),
-            1, 1
+            2, 0, 1, 2
         )
 
         # Hàng thứ ba
         form_grid.addWidget(
             self._field("Thẻ", self.tag_combo),
-            2, 0
+            3, 0
         )
 
         form_grid.addWidget(
-            self._field("Số người nói", self.speaker_spin),
-            2, 1
+            self._field("Số người nói (nhập từ 1 đến 20)", speaker_box),
+            3, 1
         )
 
         form_grid.setColumnStretch(0, 1)
         form_grid.setColumnStretch(1, 1)
 
         form_layout.addLayout(form_grid)
-        root.addWidget(form_card)
+        form_layout.addStretch()
+        body.addWidget(form_card, 1)
+        root.addLayout(body, 1)
 
 
         # Trạng thái và nút bắt đầu
@@ -289,7 +358,6 @@ class UploadView(QWidget):
         bottom.addWidget(self.status_label, 1)
         bottom.addWidget(self.transcribe_button)
         root.addLayout(bottom)
-        root.addStretch()
 
     def _field(self, label_text, widget):
         container = QWidget()

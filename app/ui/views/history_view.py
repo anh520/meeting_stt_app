@@ -73,6 +73,11 @@ class HistoryView(QWidget):
         self.export_button.clicked.connect(self.export_csv)
 
         header.addWidget(self.export_button)
+        self.upload_button = QPushButton("Tải tệp lên")
+        self.record_button = QPushButton("Ghi âm mới")
+        self.record_button.setObjectName("primaryButton")
+        header.addWidget(self.upload_button)
+        header.addWidget(self.record_button)
         main_layout.addLayout(header)
 
         # =====================================

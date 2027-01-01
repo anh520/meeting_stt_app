@@ -5,6 +5,8 @@ from pathlib import Path
 from datetime import datetime
 from html import escape
 import re
+from app.ui import theme
+from app.core.extras import export_pdf
 from app.core.exporter import Exporter
 from app.core.participants import (
     UNASSIGNED_COLOR, apply_participant_edit, assign_speakers,
@@ -21,6 +23,7 @@ from app.ui.views.participants_widgets import (
 from app.ui.workers import SummaryWorker
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QTextEdit, QPushButton, QLineEdit,
@@ -36,10 +39,17 @@ from PySide6.QtWidgets import (
 format_time = format_timestamp
 
 
+def _readable(color):
+    """Làm sáng màu tên người nói khi nền tối."""
+    color = theme.c(color)
+    return QColor(color).lighter(150).name() if theme.dark() else color
+
+
 class ResultView(QWidget):
 
     # Phát ra sau khi người dùng lưu bản chỉnh sửa, để trang Ghi âm
     # hiển thị cùng nội dung (xem MainWindow.on_meeting_saved).
+    delete_requested = Signal(str)
     meeting_saved = Signal(object)
 
     def __init__(self):
@@ -96,11 +106,15 @@ class ResultView(QWidget):
         self.assign_button = QPushButton("Gán người nói")
         self.edit_button = QPushButton("Chỉnh sửa")
         self.ai_button = QPushButton("Phân tích AI")
+        self.delete_button = QPushButton("Xóa")
+        self.delete_button.clicked.connect(
+            lambda: self.meeting and self.delete_requested.emit(self.meeting.id))
         self.ai_button.setObjectName("primaryButton")
 
         for button in (
             self.copy_button,
             self.pdf_button,
+            self.delete_button,
             self.docx_button,
             self.srt_button,
             self.participants_button
@@ -114,10 +128,7 @@ class ResultView(QWidget):
         root.addLayout(toolbar)
 
         # PDF chưa được triển khai trong Exporter
-        self.pdf_button.setEnabled(False)
-        self.pdf_button.setToolTip(
-            "Chức năng xuất PDF sẽ được bổ sung ở bước sau."
-        )
+        self.pdf_button.clicked.connect(lambda: self.export("pdf"))
 
         # Khu vực nội dung hai cột
         content_layout = QHBoxLayout()
@@ -342,7 +353,7 @@ class ResultView(QWidget):
                     margin-left: 64px;
                     margin-top: 5px;
                     margin-bottom: 18px;
-                    color: #1E293B;
+                    color: {theme.c("#1E293B")};
                     font-family: Arial;
                     font-size: 14px;
                     line-height: 1.6;
@@ -381,7 +392,7 @@ class ResultView(QWidget):
                         font-family: Arial;
                     ">
                         <span style="
-                            color: #64748B;
+                            color: {theme.c("#64748B")};
                             font-size: 12px;
                             margin-right: 22px;
                         ">
@@ -389,7 +400,7 @@ class ResultView(QWidget):
                         </span>
 
                         <span style="
-                            color: {color};
+                            color: {_readable(color)};
                             font-weight: bold;
                             font-size: 14px;
                         ">
@@ -408,34 +419,10 @@ class ResultView(QWidget):
         )
 
 
-    def set_meeting(self, meeting):
+    def _render_transcript(self):
+        """Vẽ toàn văn theo màu của chế độ sáng/tối hiện tại."""
+        meeting = self.meeting
 
-        self.meeting = meeting
-        self.is_editing = False
-
-        self._speaker_colors = speaker_color_map(meeting.participants)
-        self.participants_label.setText(
-            participants_summary(meeting.participants)
-        )
-
-        self.title_label.setText(meeting.title)
-
-        # Ngày giờ cuộc họp
-        try:
-            created = datetime.fromisoformat(
-                meeting.created_at
-            )
-            date_text = created.strftime("%d/%m/%Y · %H:%M")
-        except (ValueError, TypeError):
-            date_text = str(meeting.created_at or "")
-
-        self.meta_label.setText(
-            f"{date_text}   ·   "
-            f"{format_time(meeting.duration)}   ·   "
-            f"{len(meeting.segments)} đoạn phiên âm"
-        )
-
-        
         # Hiển thị toàn văn
         speaker_colors = self._speaker_colors
 
@@ -466,7 +453,7 @@ class ResultView(QWidget):
                     ">
                         <div>
                             <span style="
-                                color: #64748B;
+                                color: {theme.c("#64748B")};
                                 font-size: 12px;
                                 margin-right: 22px;
                             ">
@@ -474,7 +461,7 @@ class ResultView(QWidget):
                             </span>
 
                             <span style="
-                                color: {color};
+                                color: {_readable(color)};
                                 font-weight: bold;
                                 font-size: 14px;
                             ">
@@ -485,7 +472,7 @@ class ResultView(QWidget):
                         <div style="
                             margin-left: 64px;
                             margin-top: 5px;
-                            color: #1E293B;
+                            color: {theme.c("#1E293B")};
                             font-size: 14px;
                             line-height: 1.6;
                         ">
@@ -498,6 +485,44 @@ class ResultView(QWidget):
                 "".join(html_parts)
                 or "Chưa có nội dung phiên âm."
             )
+
+    def refresh_theme(self):
+        """Gọi sau khi đổi chế độ sáng/tối."""
+        # Đang chỉnh sửa thì không vẽ lại, tránh mất chữ chưa lưu.
+        if getattr(self, "meeting", None) is not None and not self.is_editing:
+            self._render_transcript()
+
+    def set_meeting(self, meeting):
+
+        self.meeting = meeting
+        self.setEnabled(True)
+        self.pdf_button.setEnabled(meeting is not None)
+        self.is_editing = False
+
+        self._speaker_colors = speaker_color_map(meeting.participants)
+        self.participants_label.setText(
+            participants_summary(meeting.participants)
+        )
+
+        self.title_label.setText(meeting.title)
+
+        # Ngày giờ cuộc họp
+        try:
+            created = datetime.fromisoformat(
+                meeting.created_at
+            )
+            date_text = created.strftime("%d/%m/%Y · %H:%M")
+        except (ValueError, TypeError):
+            date_text = str(meeting.created_at or "")
+
+        self.meta_label.setText(
+            f"{date_text}   ·   "
+            f"{format_time(meeting.duration)}   ·   "
+            f"{len(meeting.segments)} đoạn phiên âm"
+        )
+
+        
+        self._render_transcript()
 
         self.transcript_count.setText(
             f"{len(meeting.segments)} đoạn"
@@ -794,6 +819,9 @@ class ResultView(QWidget):
             ext = "srt"
             label = "Phụ đề SRT (*.srt)"
 
+        elif kind == "pdf":
+            ext = "pdf"
+            label = "Tài liệu PDF (*.pdf)"
         else:
             ext = "docx"
             label = "Tài liệu Word (*.docx)"
@@ -821,6 +849,8 @@ class ResultView(QWidget):
                     path
                 )
 
+            elif kind == "pdf":
+                export_pdf(self.meeting, path)
             else:
                 Exporter.export_docx(
                     self.meeting,

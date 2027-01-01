@@ -30,7 +30,7 @@ def main():
 
     # Khoi tao cua so chinh
     window = MainWindow()
-    window.show()
+    window.showMaximized()
 
     # Chay vong lap su kien
     sys.exit(app.exec())

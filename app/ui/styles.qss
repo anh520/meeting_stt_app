@@ -1185,3 +1185,37 @@ QScrollArea, QScrollArea > QWidget > QWidget { background: #F2F3F8; border: none
 #filterChip { background: #FFFFFF; color: #5A5D78; border: 1px solid #E4E6F0; border-radius: 15px; padding: 6px 14px; }
 #filterChip:checked { background: #3A36D6; color: #FFFFFF; border-color: #3A36D6; }
 #settingsCard QPushButton { max-width: 200px; }
+
+/* ===== Thông số lấy từ CSS của bản demo ===== */
+QMainWindow, #contentArea, QStackedWidget#mainContent, QMessageBox, QDialog { background: #F2F3F8; }
+QLabel, QCheckBox { color: #15162B; background: transparent; }
+QPushButton { background: #FFFFFF; color: #15162B; border: 1px solid #E4E6F0; border-radius: 9px; padding: 8px 16px; font-size: 13px; font-weight: 600; }
+QPushButton:hover { border-color: #3A36D6; }
+QPushButton:disabled { color: #8E91AA; }
+#primaryButton { background: #3A36D6; color: #FFFFFF; border-color: #3A36D6; }
+#navButton { background: transparent; border: none; color: #5A5D78; text-align: left; padding: 10px 12px; font-size: 14px; font-weight: 500; }
+#navButton:checked { background: #ECEBFD; color: #3A36D6; }
+QLineEdit, QComboBox, QDateEdit, QSpinBox, QTextEdit, QPlainTextEdit, QListWidget { background: #FFFFFF; color: #15162B; border: 1px solid #E4E6F0; border-radius: 9px; padding: 6px 10px; }
+QComboBox QAbstractItemView { background: #FFFFFF; color: #15162B; selection-background-color: #ECEBFD; selection-color: #3A36D6; }
+#homeStatCard, #homeSectionCard, #settingsCard { background: #FFFFFF; border: 1px solid #E4E6F0; border-radius: 12px; }
+#topBar { background: #F2F3F8; border-bottom: 1px solid #E4E6F0; }
+#topTitle { color: #15162B; font-size: 12px; font-weight: bold; }
+#topChip { background: #FFFFFF; color: #5A5D78; border: 1px solid #E4E6F0; border-radius: 11px; padding: 3px 10px; font-size: 12px; }
+#themeButton { padding: 0; border-radius: 16px; font-size: 15px; }
+#accentButton:checked { border: 2px solid #3A36D6; background: #ECEBFD; }
+
+#settingsHeading { font-size: 15px; font-weight: bold; color: #15162B; }
+#rowTitle { font-size: 13px; font-weight: bold; }
+#settingsNote { font-size: 12px; color: #5A5D78; }
+#settingsLine { background: #E4E6F0; border: none; }
+#settingsCard QComboBox { min-width: 90px; }
+#dangerAction { background: #D8353F; color: #FFFFFF; border-color: #D8353F; }
+QMessageBox QLabel { font-size: 13px; }
+QMessageBox QPushButton { min-width: 60px; }
+QMessageBox QPushButton:default { background: #3A36D6; color: #FFFFFF; border-color: #3A36D6; }
+
+#settingsCard QComboBox { min-height: 20px; max-height: 22px; padding: 5px 10px; }
+
+/* ===== Bố cục gọn cho trang Ghi âm ===== */
+#liveContentCard QLineEdit { min-height: 22px; padding: 5px 10px; }
+#stepButton { padding: 0; min-width: 40px; max-width: 40px; min-height: 40px; font-size: 18px; }

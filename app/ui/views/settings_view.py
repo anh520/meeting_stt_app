@@ -1,54 +1,164 @@
-"""Màn hình Cài đặt: lưu lựa chọn và áp dụng cho phiên âm."""
-from PySide6.QtCore import QSettings, QUrl
-from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLabel, QComboBox,
-                               QCheckBox, QFrame, QPushButton)
+"""Cài đặt theo bố cục bản demo: mỗi nhóm là một thẻ gồm các hàng."""
+from PySide6.QtCore import QSettings, QSize, Qt, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QPainter
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox,
+                               QCheckBox, QFrame, QPushButton, QFileDialog,
+                               QMessageBox, QScrollArea)
 
+from app.core import extras
+from app.core.storage import Storage
+from app.ui import theme
 from app.utils.config import DATA_DIR, ensure_dirs
 
 
+class Switch(QCheckBox):
+    """Công tắc gạt."""
+
+    def __init__(self):
+        super().__init__()
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def sizeHint(self):
+        return QSize(40, 22)
+
+    def hitButton(self, position):
+        return self.rect().contains(position)
+
+    def paintEvent(self, _event):
+        colors = theme.palette()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(colors["brand" if self.isChecked() else "line"]))
+        p.drawRoundedRect(0, 0, 40, 22, 11, 11)
+        p.setBrush(QColor("#FFFFFF"))
+        p.drawEllipse(21 if self.isChecked() else 3, 3, 16, 16)
+
+
 class SettingsView(QWidget):
+    data_changed = Signal()
+    theme_requested = Signal(object, object)
 
     def __init__(self):
         super().__init__()
         self.store = QSettings("GhiHopAI", "meeting-stt-app")
-        self.language_combo = QComboBox()
-        self.model_combo = QComboBox()
-        self.auto_transcribe = QCheckBox("Tự động phiên âm ngay sau khi chọn tệp")
+        self.language_combo, self.model_combo = QComboBox(), QComboBox()
+        self.mode_combo, self.quality_combo = QComboBox(), QComboBox()
+        self.auto_transcribe, self.live_switch = Switch(), Switch()
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(30, 30, 30, 30)
-        layout.setSpacing(16)
-        layout.addWidget(self._label("Cài đặt", "pageTitle"))
-        layout.addWidget(self._label("Thay đổi được lưu tự động.", "pageSubtitle"))
+        self.mode_combo.addItems(["Sáng", "Tối"])
+        self.mode_combo.activated.connect(
+            lambda i: self.theme_requested.emit(i == 1, None))
+        self.quality_combo.addItem("Chuẩn", 16000)
+        self.quality_combo.addItem("Cao", 48000)
+        self.quality_combo.setCurrentIndex(max(0, self.quality_combo.findData(
+            self.store.value("sample_rate", 16000, type=int))))
+        self.quality_combo.currentIndexChanged.connect(
+            lambda _: self.store.setValue("sample_rate", self.quality_combo.currentData()))
+        self.live_switch.setChecked(self.store.value("live", True, type=bool))
+        self.live_switch.toggled.connect(lambda on: self.store.setValue("live", on))
 
-        folder = QPushButton("Mở thư mục dữ liệu")
-        folder.setObjectName("secondaryButton")
-        folder.clicked.connect(self.open_data_folder)
+        swatches = QWidget()
+        dots = QHBoxLayout(swatches)
+        dots.setContentsMargins(0, 0, 0, 0)
+        dots.setSpacing(10)
+        self.accent_buttons = {}
+        for name in theme.ACCENTS:
+            button = QPushButton()
+            button.setCheckable(True)
+            button.setAutoExclusive(True)
+            button.setFixedSize(28, 28)
+            button.setToolTip(name)
+            button.clicked.connect(
+                lambda _=False, n=name: self.theme_requested.emit(None, n))
+            dots.addWidget(button)
+            self.accent_buttons[name] = button
+        dots.addStretch()
 
-        for heading, widgets in (
-            ("Phiên âm", (self._label("Ngôn ngữ"), self.language_combo,
-                          self._label("Mô hình nhận dạng"), self.model_combo,
-                          self.auto_transcribe)),
-            ("Dữ liệu", (self._label(f"Lưu tại: {DATA_DIR}"), folder)),
-        ):
-            card = QFrame()
-            card.setObjectName("settingsCard")
-            card.setMaximumWidth(720)
-            box = QVBoxLayout(card)
-            box.setContentsMargins(20, 16, 20, 16)
-            box.setSpacing(8)
-            box.addWidget(self._label(heading, "sectionTitle"))
-            for widget in widgets:
-                box.addWidget(widget)
-            layout.addWidget(card)
-        layout.addStretch()
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        page = QWidget()
+        scroll.setWidget(page)
+        outer.addWidget(scroll)
+        self.column = QVBoxLayout(page)
+        self.column.setContentsMargins(30, 26, 30, 30)
+        self.column.setSpacing(8)
+        self.column.addWidget(self._label("Cài đặt", "pageTitle"))
+
+        self._group("Ghi âm và phiên âm", [
+            ("Ngôn ngữ phiên âm", "Ngôn ngữ dùng để chuyển giọng nói thành văn bản.", self.language_combo),
+            ("Mô hình nhận dạng", "Mô hình lớn chính xác hơn nhưng chậm hơn.", self.model_combo),
+            ("Tự động phiên âm khi ghi âm", "", self.live_switch),
+            ("Tự động phiên âm sau khi chọn tệp", "", self.auto_transcribe),
+            ("Chất lượng âm thanh", "Cao: ghi âm 48 kHz, tệp lớn hơn.", self.quality_combo)])
+        self._group("Giao diện", [
+            ("Chế độ hiển thị", "", self.mode_combo),
+            ("Màu chủ đạo", "", swatches)])
+        self._group("Dữ liệu và quyền riêng tư", [
+            ("Xuất toàn bộ dữ liệu", "Lưu tất cả cuộc họp dưới dạng JSON.",
+             self._button("Xuất JSON", self.backup_data)),
+            ("Khôi phục dữ liệu", "Nạp lại các cuộc họp từ tệp JSON đã xuất.",
+             self._button("Khôi phục", self.restore_data)),
+            ("Thư mục dữ liệu", str(DATA_DIR), self._button("Mở", self.open_data_folder)),
+            ("Xóa toàn bộ lịch sử", "Xóa mọi cuộc họp đã lưu trên máy này.",
+             self._button("Xóa tất cả", self.clear_data, "dangerAction"))],
+            "Dữ liệu lưu trên máy này. Khi phân tích AI, văn bản được gửi tới Google Gemini.")
+        self.column.addStretch()
+        self.sync_theme()
 
     def _label(self, text, name=""):
         label = QLabel(text)
         label.setObjectName(name)
         label.setWordWrap(True)
         return label
+
+    def _button(self, text, action, name=""):
+        button = QPushButton(text)
+        button.setObjectName(name)
+        button.clicked.connect(action)
+        return button
+
+    def _group(self, heading, rows, note=""):
+        self.column.addSpacing(14)
+        self.column.addWidget(self._label(heading, "settingsHeading"))
+        if note:
+            self.column.addWidget(self._label(note, "settingsNote"))
+        card = QFrame()
+        card.setObjectName("settingsCard")
+        card.setMaximumWidth(680)
+        box = QVBoxLayout(card)
+        box.setContentsMargins(1, 1, 1, 1)
+        box.setSpacing(0)
+        for number, (title, note_text, control) in enumerate(rows):
+            if number:
+                line = QFrame()
+                line.setObjectName("settingsLine")
+                line.setFixedHeight(1)
+                box.addWidget(line)
+            row = QHBoxLayout()
+            row.setContentsMargins(20, 13, 20, 13)
+            text = QVBoxLayout()
+            text.setSpacing(2)
+            text.addWidget(self._label(title, "rowTitle"))
+            if note_text:
+                text.addWidget(self._label(note_text, "settingsNote"))
+            row.addLayout(text, 1)
+            row.addWidget(control)
+            box.addLayout(row)
+        self.column.addWidget(card)
+
+    def sync_theme(self):
+        self.mode_combo.setCurrentIndex(int(theme.dark()))
+        ring = theme.palette()["ink"]
+        for name, button in self.accent_buttons.items():
+            button.setChecked(name == theme.accent())
+            color = theme.ACCENTS[name][theme.dark()]
+            border = ring if name == theme.accent() else color
+            # Đặt thẳng, không đổi màu theo chủ đề
+            theme.raw_style(button, f"QPushButton {{ background: {color}; border: 2px solid {border};"
+                                    " border-radius: 14px; padding: 0; min-width: 24px; max-width: 24px; min-height: 24px; max-height: 24px; }")
 
     def bind(self, upload_view):
         """Đồng bộ hai chiều với trang Tải tệp (trang Ghi âm cũng đọc từ đó)."""
@@ -76,6 +186,41 @@ class SettingsView(QWidget):
             self.store.setValue("auto_transcribe", checked)
 
         self.auto_transcribe.toggled.connect(toggle)
+
+    def _run(self, action, done):
+        try:
+            count = action()
+        except Exception as error:
+            QMessageBox.warning(self, "Lỗi", str(error))
+            return
+        self.data_changed.emit()
+        QMessageBox.information(self, "Hoàn tất", done.format(count))
+
+    def backup_data(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Sao lưu", "ghihop-backup.json", "JSON (*.json)")
+        if path:
+            self._run(lambda: extras.backup(path), "Đã sao lưu {} cuộc họp.")
+
+    def restore_data(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Khôi phục", "", "JSON (*.json)")
+        if path:
+            self._run(lambda: extras.restore(path), "Đã khôi phục {} cuộc họp.")
+
+    def clear_data(self):
+        yes = QMessageBox.StandardButton.Yes
+        if QMessageBox.question(
+                self, "Xóa toàn bộ",
+                "Xóa mọi cuộc họp trong lịch sử? Không thể hoàn tác (tệp ghi âm được giữ lại).",
+                yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) != yes:
+            return
+
+        def remove_all():
+            meetings = Storage.load_all()
+            for m in meetings:
+                Storage.delete(m.id)
+            return len(meetings)
+
+        self._run(remove_all, "Đã xóa {} cuộc họp.")
 
     def open_data_folder(self):
         ensure_dirs()

@@ -122,8 +122,11 @@ class LiveTranscriptionWorker(QThread):
         ):
             return
 
+        samples = chunk.samples
+        if self.sample_rate == 48000:  # Whisper cần 16 kHz
+            samples = samples[:len(samples) // 3 * 3].reshape(-1, 3).mean(axis=1)
         segments, info = transcriber.transcribe_audio(
-            chunk.samples,
+            samples,
             language=self._language
         )
 
