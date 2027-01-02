@@ -23,7 +23,7 @@ env/
 .vscode/
 .idea/
 
-# Hệ điều hành / Office
+# Hệ điều hành / Offic
 .DS_Store
 Thumbs.db
 ~$*

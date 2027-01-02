@@ -108,6 +108,7 @@ class WaveformWidget(QWidget):
 class RecordView(QWidget):
     """Giao diện ghi âm và tải tệp."""
 
+    cancel_requested = Signal()
     transcribe_requested = Signal(str, str, object, str, int)
 
     def __init__(self, upload_view=None):
@@ -121,6 +122,7 @@ class RecordView(QWidget):
         self.upload_view = upload_view or UploadView()
 
         self.recording_path = None
+        self.busy = False
         self.elapsed_seconds = 0
         self.recording_state = "stopped"
 
@@ -192,8 +194,9 @@ class RecordView(QWidget):
         # ==========================================
         header = QHBoxLayout()
 
-        self.live_meeting_title = QLabel("Cuộc họp mới")
-        self.live_meeting_title.setObjectName("pageTitle")
+        self.live_meeting_title = QLineEdit("Cuộc họp mới")
+        self.live_meeting_title.setPlaceholderText("Nhập tên cuộc họp")
+        self.live_meeting_title.setMinimumWidth(420)
 
         self.record_status = QLabel("● Sẵn sàng ghi âm")
         self.record_status.setObjectName("recordStatusBadge")
@@ -203,17 +206,6 @@ class RecordView(QWidget):
         header.addWidget(self.record_status)
 
         layout.addLayout(header)
-
-        # Đồng bộ tên cuộc họp khi người dùng nhập
-        #self.title_input.textChanged.connect(
-        #    self.live_meeting_title.setText
-        #)
-        
-        # Đồng bộ tên cuộc họp từ tab Tải tệp lên
-        if hasattr(self, "upload_view"):
-            self.upload_view.title_input.textChanged.connect(
-                self.live_meeting_title.setText
-            )
 
         # ==========================================
         # 2. BỘ ĐẾM THỜI GIAN VÀ WAVEFORM
@@ -283,13 +275,15 @@ class RecordView(QWidget):
         # Nút bắt đầu
         self.start_button = QPushButton("●  Bắt đầu")
         self.start_button.setObjectName("primaryButton")
-        self.start_button.setMinimumSize(125, 48)
+        self.start_button.setMinimumWidth(125)
+        self.start_button.setFixedHeight(40)
         self.start_button.setMaximumHeight(48)
 
         # Nút tạm dừng
         self.pause_button = QPushButton("Ⅱ  Tạm dừng")
         self.pause_button.setObjectName("secondaryButton")
-        self.pause_button.setMinimumSize(125, 48)
+        self.pause_button.setMinimumWidth(125)
+        self.pause_button.setFixedHeight(40)
         self.pause_button.setMaximumHeight(48)
         self.pause_button.setEnabled(False)
 
@@ -297,7 +291,7 @@ class RecordView(QWidget):
         self.stop_button = QPushButton("■")
         self.stop_button.setObjectName("dangerButton")
         self.stop_button.setToolTip("Kết thúc ghi âm")
-        self.stop_button.setFixedSize(66, 66)
+        self.stop_button.setFixedSize(48, 40)
         self.stop_button.setEnabled(False)
 
         # Sắp xếp nút
@@ -386,13 +380,7 @@ class RecordView(QWidget):
         participants_title = QLabel("Người tham gia")
         participants_title.setObjectName("uploadSectionTitle")
 
-        #self.participants_count = QLabel(   
-        #    f"({self.speaker_spin.value()})"
-        #)
-        
-        self.participants_count = QLabel(
-            f"({self.upload_view.speaker_spin.value()})"
-        )
+        self.participants_count = QLabel("(2)")
         
         self.participants_count.setObjectName("uploadHint")
 
@@ -401,22 +389,11 @@ class RecordView(QWidget):
         participants_header.addWidget(self.participants_count)
         participants_header.addStretch()
 
-        # Danh sách người tham gia: nhập tên từng người (có thể để trống,
-        # khi đó dòng hiển thị gợi ý "Người nói N"). Số dòng luôn bằng ô
-        # "Số người nói" ở trang Tải tệp lên.
+        # Danh sách người tham gia riêng của trang Ghi trực tiếp.
         self.participants_editor = ParticipantsEditor(show_roles=False)
-        self.participants_editor.set_row_count(
-            self.upload_view.speaker_spin.value(),
-            emit=False
-        )
+        self.participants_editor.set_row_count(2, emit=False)
         self.participants_editor.row_count_changed.connect(
             self.on_participant_rows_changed
-        )
-
-        self.upload_view.speaker_spin.setToolTip(
-            "Số dòng trong danh sách Người tham gia (trang Ghi âm). "
-            "Có thể nhập tên từng người ở đó; sau khi phiên âm vẫn sửa "
-            "được ở trang Tóm tắt."
         )
 
         participants_layout.addLayout(participants_header)
@@ -452,9 +429,16 @@ class RecordView(QWidget):
             "▶  Phiên âm bản ghi"
         )
         self.transcribe_button.setObjectName("primaryButton")
+        self.transcribe_button.setFixedHeight(40)
         self.transcribe_button.setEnabled(False)
 
         bottom_row.addWidget(self.transcribe_button)
+
+        self.delete_button = QPushButton("✕  Xóa bản ghi")
+        self.delete_button.setFixedHeight(40)
+        self.delete_button.setEnabled(False)
+        self.delete_button.clicked.connect(self.delete_or_cancel)
+        bottom_row.addWidget(self.delete_button)
 
         # ==========================================
         # 7. KẾT NỐI SỰ KIỆN
@@ -472,34 +456,10 @@ class RecordView(QWidget):
             self.start_transcription
         )
 
-        #self.speaker_spin.valueChanged.connect( 
-        #self.update_participants
-        #)
-        
-        self.upload_view.speaker_spin.valueChanged.connect(
-            self.update_participants
-        )
-
         return page
     
     
-    def update_participants(self, count):
-        """Ô "Số người nói" đổi: thêm/bớt dòng, giữ nguyên tên đã nhập."""
-
-        self.participants_editor.set_row_count(count)
-        self.participants_count.setText(f"({count})")
-
     def on_participant_rows_changed(self, count):
-        """Danh sách đổi số dòng (thêm/xóa người): cập nhật ô "Số người nói"."""
-
-        spin = self.upload_view.speaker_spin
-
-        if spin.value() != count:
-            # Chặn tín hiệu để không quay lại set_row_count (vòng lặp).
-            spin.blockSignals(True)
-            spin.setValue(count)
-            spin.blockSignals(False)
-
         self.participants_count.setText(f"({count})")
 
     def current_participants(self):
@@ -515,7 +475,7 @@ class RecordView(QWidget):
 
         self.participants_editor.set_participants(
             meeting.participants,
-            pad_to=self.upload_view.speaker_spin.value()
+            pad_to=self.participants_editor.row_count()
         )
 
 
@@ -540,7 +500,7 @@ class RecordView(QWidget):
     def start_recording(self):
         """Bắt đầu thu âm từ micro."""
 
-        if not self.upload_view.title_input.text().strip():
+        if not self.live_meeting_title.text().strip():
             QMessageBox.warning(
                 self, "Thiếu thông tin",
                 "Vui lòng nhập tên cuộc họp."
@@ -564,10 +524,10 @@ class RecordView(QWidget):
             self.recorder.start(self.recording_path)
 
             # Bắt đầu worker nhận dạng song song với quá trình thu âm.
-            language = self.upload_view.language_combo.currentData()
+            language = theme.store.value("language", "vi")
             if language == "auto":
                 language = None
-            model_size = self.upload_view.model_combo.currentData()
+            model_size = theme.store.value("model", "base")
 
             self._detach_live_worker()
             self.clear_live_transcript()
@@ -586,6 +546,7 @@ class RecordView(QWidget):
 
             self.elapsed_seconds = 0
             self.recording_state = "recording"
+            self.delete_button.setEnabled(True)
 
             self.timer.start()
             
@@ -719,7 +680,7 @@ class RecordView(QWidget):
         if self.recording_state != "stopped" or not self.recording_path:
             return
 
-        title = self.upload_view.title_input.text().strip()
+        title = self.live_meeting_title.text().strip()
 
         if not title:
             QMessageBox.warning(
@@ -729,13 +690,13 @@ class RecordView(QWidget):
             )
             return
 
-        language = self.upload_view.language_combo.currentData()
+        language = theme.store.value("language", "vi")
 
         if language == "auto":
             language = None
 
-        model_size = self.upload_view.model_combo.currentData()
-        speaker_count = self.upload_view.speaker_spin.value()
+        model_size = theme.store.value("model", "base")
+        speaker_count = int(self.participants_count.text().strip("()"))
 
         # Khóa nút trong khi gửi yêu cầu phiên âm
         self.transcribe_button.setEnabled(False)
@@ -749,6 +710,55 @@ class RecordView(QWidget):
             model_size,
             speaker_count
         )
+
+    def set_busy(self, busy):
+        """Đang phiên âm bản ghi này: nút xóa trở thành nút hủy."""
+        self.busy = busy
+        self.delete_button.setText("✕  Hủy phiên âm" if busy else "✕  Xóa bản ghi")
+        self.delete_button.setEnabled(busy or bool(self.recording_path))
+        self.start_button.setEnabled(not busy and self.recording_state == "stopped")
+
+    def delete_or_cancel(self):
+        if self.busy:
+            self.cancel_requested.emit()
+            return
+
+        # Bản đã phiên âm nằm trong Lịch sử: giữ tệp, chỉ dọn màn hình.
+        saved = self._live_locked
+        if not saved and QMessageBox.question(
+            self, "Xác nhận xóa",
+            "Xóa bản ghi này? Tệp ghi âm sẽ bị xóa khỏi máy."
+        ) != QMessageBox.StandardButton.Yes:
+            return
+
+        if self.recording_state != "stopped":
+            self.stop_recording()
+            if self.recording_state != "stopped":
+                return
+        self._detach_live_worker()
+        if self.live_worker is not None:
+            try:
+                self.live_worker.status_changed.disconnect(self.status_label.setText)
+            except (TypeError, RuntimeError):
+                pass
+
+        if not saved:
+            try:
+                Path(self.recording_path).unlink(missing_ok=True)
+            except OSError as error:
+                QMessageBox.warning(self, "Lỗi xóa", str(error))
+                return
+
+        self.recording_path = None
+        self.elapsed_seconds = 0
+        self.update_timer()
+        self.waveform.reset()
+        self.clear_live_transcript()
+        self.record_status.setText("● Sẵn sàng ghi âm")
+        self.record_hint.setText("Nhấn Bắt đầu để ghi âm cuộc họp.")
+        self.status_label.setText("Bản ghi sẽ được lưu trong data/recordings.")
+        self.transcribe_button.setEnabled(False)
+        self.delete_button.setEnabled(False)
 
     def set_processing_finished(self, message="Phiên âm hoàn tất."):
         self.transcribe_button.setEnabled(True)

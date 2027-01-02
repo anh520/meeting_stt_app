@@ -131,7 +131,14 @@ class HistoryView(QWidget):
 
         filter_layout.addWidget(self.status_combo)
 
-        date_title = QLabel("Từ ngày:")
+        tag_title = QLabel("Thẻ:")
+        tag_title.setObjectName("pageSubtitle")
+        filter_layout.addWidget(tag_title)
+        self.tag_filter = QComboBox()
+        self.fill_tag_filter([])
+        self.tag_filter.currentIndexChanged.connect(self.reset_and_render)
+        filter_layout.addWidget(self.tag_filter)
+        date_title = QLabel("Từ:")
         date_title.setObjectName("pageSubtitle")
         filter_layout.addWidget(date_title)
 
@@ -145,7 +152,7 @@ class HistoryView(QWidget):
 
         filter_layout.addWidget(self.start_date_edit)
 
-        end_title = QLabel("Đến ngày:")
+        end_title = QLabel("Đến:")
         end_title.setObjectName("pageSubtitle")
         filter_layout.addWidget(end_title)
 
@@ -195,10 +202,14 @@ class HistoryView(QWidget):
                 lambda _=False, i=index: self.status_combo.setCurrentIndex(i))
             chips.addWidget(chip)
             self.chips.append(chip)
-        chips.addStretch()
         self.status_combo.currentIndexChanged.connect(
             lambda i: self.chips[i].setChecked(True))
-        main_layout.insertLayout(main_layout.count() - 1, chips)
+        # Nút trạng thái nằm cùng hàng với bộ lọc ngày tháng
+        filter_layout.insertLayout(0, chips)
+        filter_layout.setSpacing(6)
+        tag_title.hide()
+        for date_edit in (self.start_date_edit, self.end_date_edit):
+            date_edit.setMinimumWidth(140)
 
         # =====================================
         # 4. DANH SÁCH CUỘC HỌP
@@ -289,10 +300,12 @@ class HistoryView(QWidget):
         self.current_page = 1
 
         self.refresh_month_options()
+        self.fill_tag_filter(self.meetings)
         done = sum(bool(m.segments) for m in self.meetings)
         counts = (len(self.meetings), done, len(self.meetings) - done)
         for index, (chip, count) in enumerate(zip(self.chips, counts)):
             chip.setText(f"{self.status_combo.itemText(index)}  {count}")
+            chip.setMinimumWidth(chip.sizeHint().width())
         self.render_meetings()
 
     def refresh_month_options(self):
@@ -386,6 +399,18 @@ class HistoryView(QWidget):
         self.current_page = 1
         self.render_meetings()
 
+    def fill_tag_filter(self, meetings):
+        current = self.tag_filter.currentData()
+        tags = ["Công việc", "Học tập", "Dự án", "Khác"]
+        tags += sorted({m.tag for m in meetings if m.tag} - set(tags))
+        self.tag_filter.blockSignals(True)
+        self.tag_filter.clear()
+        self.tag_filter.addItem("Tất cả thẻ", "")
+        for tag in tags:
+            self.tag_filter.addItem(tag, tag)
+        self.tag_filter.setCurrentIndex(max(0, self.tag_filter.findData(current)))
+        self.tag_filter.blockSignals(False)
+
     def clear_filters(self):
         """Xóa các bộ lọc và trở về trạng thái ban đầu."""
 
@@ -394,6 +419,7 @@ class HistoryView(QWidget):
         self.status_combo.setCurrentIndex(0)
         self.sort_combo.setCurrentIndex(0)
         self.month_combo.setCurrentIndex(0)
+        self.tag_filter.setCurrentIndex(0)
 
         self.start_date_edit.setDate(QDate(2000, 1, 1))
         self.end_date_edit.setDate(QDate.currentDate())
@@ -494,6 +520,10 @@ class HistoryView(QWidget):
                 f"{meeting.title or ''} "
                 f"{meeting.transcript or ''}"
             ).casefold()
+
+            tag = self.tag_filter.currentData()
+            if tag and (meeting.tag or "") != tag:
+                continue
 
             if keyword and keyword not in searchable_text:
                 continue

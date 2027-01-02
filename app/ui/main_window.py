@@ -18,7 +18,9 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QSize
 
-from app.ui import theme
+from PySide6.QtWidgets import QApplication, QMessageBox
+from app.core import account
+from app.ui import i18n, theme
 from app.ui.icons import load_fonts, nav_icon, pixmap
 
 from app.ui.views.home_view import HomeView
@@ -54,6 +56,7 @@ class MainWindow(QMainWindow):
         self.pending_participants = []
 
         self.setup_ui()
+        i18n.start(self)
 
     def setup_ui(self):
         central_widget = QWidget()
@@ -129,7 +132,9 @@ class MainWindow(QMainWindow):
 
         # Chân thanh bên: thông tin app và nút đổi sáng/tối
         footer = QHBoxLayout()
-        label = QLabel("GhiHọp AI\nDữ liệu lưu trên máy")
+        label = QLabel()
+        self.user_label = label
+        self.show_profile()
         label.setObjectName("sidebarFooter")
         self.theme_button = QPushButton("☾")
         self.theme_button.setObjectName("themeButton")
@@ -160,6 +165,7 @@ class MainWindow(QMainWindow):
         self.settings_view = SettingsView()
         self.settings_view.bind(self.upload_view)
         self.settings_view.data_changed.connect(self.on_data_changed)
+        self.settings_view.profile_changed.connect(self.show_profile)
         self.settings_view.theme_requested.connect(self.set_theme)
 
     # Thêm 5 trang vào QStackedWidget
@@ -195,6 +201,8 @@ class MainWindow(QMainWindow):
             self.start_transcription
         )
 
+        self.upload_view.cancel_requested.connect(self.cancel_transcription)
+        self.record_view.cancel_requested.connect(self.cancel_transcription)
         self.record_view.transcribe_requested.connect(
             self.start_transcription
         )
@@ -472,6 +480,10 @@ class MainWindow(QMainWindow):
         self.result_view.refresh_theme()
         self.refresh_home_data()
 
+    def show_profile(self):
+        self.user_label.setText("{}\n{}".format(
+            account.get("name") or "GhiHọp AI", account.get("email") or "Dữ liệu lưu trên máy"))
+
     def toggle_todo(self, meeting_id, index, done):
         """Đánh dấu hoàn thành một việc và lưu lại."""
         current = self.result_view.meeting
@@ -481,6 +493,7 @@ class MainWindow(QMainWindow):
                 Storage.save(meeting)
                 if current is not None and current.id == meeting_id:
                     current.action_items = meeting.action_items
+                    self.result_view.render_tasks()
         self.refresh_home_data()
 
     def on_data_changed(self):
@@ -568,7 +581,15 @@ class MainWindow(QMainWindow):
 
         self.pending_title = title
         self.pending_audio = str(audio_file.resolve())
-        self.pending_participants = self.record_view.current_participants()
+        is_recording = self._is_current_recording(str(audio_file))
+        self.pending_source = self.record_view if is_recording else self.upload_view
+        self.pending_tag = (
+            "" if is_recording else self.upload_view.tag_combo.currentText().strip()
+        )
+        # Tệp tải lên không dùng danh sách người tham gia của trang ghi âm.
+        self.pending_participants = (
+            self.record_view.current_participants() if is_recording else []
+        )
         
         print("\n========== CẤU HÌNH PHIÊN ÂM ==========")
         print(f"Tên cuộc họp: {title}")
@@ -608,13 +629,27 @@ class MainWindow(QMainWindow):
             self.on_transcription_worker_finished
         )
 
+        self.pending_source.set_busy(True)
         self.worker.start()
 
+    def cancel_transcription(self):
+        """Hủy: bỏ qua kết quả. Luồng nền tự chạy nốt rồi kết thúc."""
+        worker = self.worker
+        if worker is None:
+            return
+        for signal in (worker.status_changed, worker.transcription_completed,
+                       worker.error_occurred, worker.finished):
+            signal.disconnect()
+        worker.finished.connect(worker.deleteLater)
+        source = self.pending_source
+        self.on_transcription_worker_finished()
+        source.set_processing_finished("Đã hủy phiên âm.")
 
     def on_transcription_worker_finished(self):
         """Khôi phục trạng thái sau khi QThread kết thúc."""
 
         self.worker = None
+        self.pending_source.set_busy(False)
 
         # Cho phép phiên âm bản ghi micro tiếp theo
         if self.record_view.recording_path:
@@ -631,8 +666,7 @@ class MainWindow(QMainWindow):
     def on_transcription_error(self, message):
         """Xử lý lỗi phiên âm."""
 
-        self.upload_view.set_processing_error(message)
-        self.record_view.set_processing_error(message)
+        self.pending_source.set_processing_error(message)
 
         print("Lỗi phiên âm:", message)
         
@@ -641,8 +675,7 @@ class MainWindow(QMainWindow):
     def update_transcription_status(self, message):
     #    """Cập nhật trạng thái phiên âm."""
     
-        self.upload_view.status_label.setText(message)
-        self.record_view.status_label.setText(message)
+        self.pending_source.status_label.setText(message)
 
     #def on_transcription_done(self, segments, duration):
     #    """Xử lý khi phiên âm hoàn tất."""
@@ -701,6 +734,7 @@ class MainWindow(QMainWindow):
         )
 
         meeting.duration = duration
+        meeting.tag = self.pending_tag
         meeting.participants = clone_participants(
             self.pending_participants
         )
@@ -721,8 +755,7 @@ class MainWindow(QMainWindow):
 
         self.refresh_home_data()
 
-        self.upload_view.set_processing_finished()
-        self.record_view.set_processing_finished()
+        self.pending_source.set_processing_finished()
 
         self.result_view.set_meeting(meeting)
         self.change_page(3)
@@ -735,6 +768,8 @@ class MainWindow(QMainWindow):
     def on_meeting_saved(self, meeting):
         """Người dùng vừa lưu thay đổi ở trang Tóm tắt (chữ, người tham gia,
         người nói): đồng bộ sang trang Ghi âm nếu cùng một bản ghi."""
+
+        self.refresh_home_data()
 
         if self._is_current_recording(meeting.audio_path):
             self.record_view.show_final_transcript(meeting)

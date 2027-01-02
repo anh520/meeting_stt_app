@@ -5,7 +5,10 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QCombo
                                QCheckBox, QFrame, QPushButton, QFileDialog,
                                QMessageBox, QScrollArea)
 
-from app.core import extras
+from PySide6.QtWidgets import QSizePolicy
+from app.ui import i18n
+from PySide6.QtWidgets import QLineEdit
+from app.core import account, extras
 from app.core.storage import Storage
 from app.ui import theme
 from app.utils.config import DATA_DIR, ensure_dirs
@@ -37,6 +40,7 @@ class Switch(QCheckBox):
 
 class SettingsView(QWidget):
     data_changed = Signal()
+    profile_changed = Signal()
     theme_requested = Signal(object, object)
 
     def __init__(self):
@@ -57,6 +61,14 @@ class SettingsView(QWidget):
             lambda _: self.store.setValue("sample_rate", self.quality_combo.currentData()))
         self.live_switch.setChecked(self.store.value("live", True, type=bool))
         self.live_switch.toggled.connect(lambda on: self.store.setValue("live", on))
+
+        self.ui_language_combo = QComboBox()
+        self.ui_language_combo.setProperty("noTranslate", True)
+        self.ui_language_combo.addItem("Tiếng Việt", "vi")
+        self.ui_language_combo.addItem("English", "en")
+        self.ui_language_combo.setCurrentIndex(int(i18n.language() == "en"))
+        self.ui_language_combo.activated.connect(
+            lambda _: i18n.set_language(self.ui_language_combo.currentData()))
 
         swatches = QWidget()
         dots = QHBoxLayout(swatches)
@@ -79,6 +91,7 @@ class SettingsView(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         page = QWidget()
         scroll.setWidget(page)
         outer.addWidget(scroll)
@@ -87,6 +100,18 @@ class SettingsView(QWidget):
         self.column.setSpacing(8)
         self.column.addWidget(self._label("Cài đặt", "pageTitle"))
 
+        rows = []
+        for key, title in account.FIELDS:
+            field = QLineEdit(account.get(key))
+            field.setPlaceholderText(title)
+            field.setMinimumWidth(180)
+            field.setMaximumWidth(420)
+            field.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            field.editingFinished.connect(
+                lambda k=key, f=field: (account.put(k, f.text().strip()),
+                                        self.profile_changed.emit()))
+            rows.append((title, "", field))
+        self._group("Thông tin người dùng", rows, "Thông tin chỉ lưu trên máy này.")
         self._group("Ghi âm và phiên âm", [
             ("Ngôn ngữ phiên âm", "Ngôn ngữ dùng để chuyển giọng nói thành văn bản.", self.language_combo),
             ("Mô hình nhận dạng", "Mô hình lớn chính xác hơn nhưng chậm hơn.", self.model_combo),
@@ -94,6 +119,7 @@ class SettingsView(QWidget):
             ("Tự động phiên âm sau khi chọn tệp", "", self.auto_transcribe),
             ("Chất lượng âm thanh", "Cao: ghi âm 48 kHz, tệp lớn hơn.", self.quality_combo)])
         self._group("Giao diện", [
+            ("Ngôn ngữ giao diện", "", self.ui_language_combo),
             ("Chế độ hiển thị", "", self.mode_combo),
             ("Màu chủ đạo", "", swatches)])
         self._group("Dữ liệu và quyền riêng tư", [
@@ -127,7 +153,7 @@ class SettingsView(QWidget):
             self.column.addWidget(self._label(note, "settingsNote"))
         card = QFrame()
         card.setObjectName("settingsCard")
-        card.setMaximumWidth(680)
+        card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
         box = QVBoxLayout(card)
         box.setContentsMargins(1, 1, 1, 1)
         box.setSpacing(0)
@@ -145,7 +171,7 @@ class SettingsView(QWidget):
             if note_text:
                 text.addWidget(self._label(note_text, "settingsNote"))
             row.addLayout(text, 1)
-            row.addWidget(control)
+            row.addWidget(control, 1 if isinstance(control, QLineEdit) else 0)
             box.addLayout(row)
         self.column.addWidget(card)
 
@@ -161,7 +187,7 @@ class SettingsView(QWidget):
                                     " border-radius: 14px; padding: 0; min-width: 24px; max-width: 24px; min-height: 24px; max-height: 24px; }")
 
     def bind(self, upload_view):
-        """Đồng bộ hai chiều với trang Tải tệp (trang Ghi âm cũng đọc từ đó)."""
+        """Đồng bộ hai chiều với trang Tải tệp (Cài đặt đặt mặc định cho trang Tải tệp)."""
         for key, mine, theirs in (
             ("language", self.language_combo, upload_view.language_combo),
             ("model", self.model_combo, upload_view.model_combo),
@@ -173,7 +199,6 @@ class SettingsView(QWidget):
             mine.setCurrentIndex(index)
             theirs.setCurrentIndex(index)
             mine.currentIndexChanged.connect(theirs.setCurrentIndex)
-            theirs.currentIndexChanged.connect(mine.setCurrentIndex)
             mine.currentIndexChanged.connect(
                 lambda _, k=key, c=mine: self.store.setValue(k, c.currentData()))
 

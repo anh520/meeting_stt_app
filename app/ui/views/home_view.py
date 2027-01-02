@@ -7,6 +7,8 @@ from PySide6.QtCore import QSize
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QSizePolicy, QToolButton
 from PySide6.QtWidgets import QCheckBox
+from PySide6.QtWidgets import QScrollArea, QWidget
+from app.ui.widgets.todo_row import todo_row
 from app.ui.icons import pixmap
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -50,8 +52,8 @@ class HomeView(QWidget):
         self.content.setObjectName("homeContent")
 
         self.main_layout = QVBoxLayout(self.content)
-        self.main_layout.setContentsMargins(25, 22, 25, 25)
-        self.main_layout.setSpacing(18)
+        self.main_layout.setContentsMargins(22, 14, 22, 14)
+        self.main_layout.setSpacing(12)
 
         # Hàng 1: Lời chào và ngày hiện tại
         self.main_layout.addWidget(self.create_header())
@@ -91,8 +93,7 @@ class HomeView(QWidget):
         bottom_layout.setColumnStretch(0, 5)
         bottom_layout.setColumnStretch(1, 4)
 
-        self.main_layout.addLayout(bottom_layout)
-        self.main_layout.addStretch()
+        self.main_layout.addLayout(bottom_layout, 1)  # lấp hết chiều cao còn lại
 
         self.scroll.setWidget(self.content)
 
@@ -171,10 +172,10 @@ class HomeView(QWidget):
     def create_stat_card(self, key, icon, value, title, color):
         card = QFrame()
         card.setObjectName("homeStatCard")
-        card.setMinimumHeight(112)
+        card.setMinimumHeight(80)
 
         card_layout = QHBoxLayout(card)
-        card_layout.setContentsMargins(15, 13, 15, 13)
+        card_layout.setContentsMargins(14, 8, 14, 8)
         card_layout.setSpacing(12)
 
         icon_label = QLabel()
@@ -183,7 +184,7 @@ class HomeView(QWidget):
         icon_label.setPixmap(pixmap(name, tint, 26))
         icon_label.setObjectName(f"homeStatIcon_{color}")
         icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        icon_label.setFixedSize(60, 60)
+        icon_label.setFixedSize(44, 44)
 
         text_layout = QVBoxLayout()
         text_layout.setSpacing(0)
@@ -229,7 +230,7 @@ class HomeView(QWidget):
         card.setObjectName("homeSectionCard")
 
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(18, 15, 18, 18)
+        layout.setContentsMargins(16, 10, 16, 12)
         layout.setSpacing(13)
 
         title = QLabel("Thao tác nhanh")
@@ -246,7 +247,7 @@ class HomeView(QWidget):
             "Ghi âm trực tiếp và phiên âm"
         )
         self.record_button.setObjectName("homeActionButton")
-        self.record_button.setMinimumHeight(125)
+        self.record_button.setMinimumHeight(88)
         self.record_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         self.record_button.setIcon(QIcon(pixmap("mic", "#3A36D6", 28)))
         self.record_button.setIconSize(QSize(28, 28))
@@ -264,7 +265,7 @@ class HomeView(QWidget):
             "Chuyển đổi file MP3, WAV, M4A..."
         )
         self.upload_button.setObjectName("homeActionButton")
-        self.upload_button.setMinimumHeight(125)
+        self.upload_button.setMinimumHeight(88)
         self.upload_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         self.upload_button.setIcon(QIcon(pixmap("upload", "#3A36D6", 28)))
         self.upload_button.setIconSize(QSize(28, 28))
@@ -292,7 +293,7 @@ class HomeView(QWidget):
         card.setObjectName("homeSectionCard")
 
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(18, 15, 18, 18)
+        layout.setContentsMargins(16, 10, 16, 12)
         layout.setSpacing(10)
 
         title = QLabel("Thời lượng họp (7 ngày)")
@@ -349,6 +350,7 @@ class HomeView(QWidget):
         layout.addLayout(header)
 
         self.meetings_layout = QVBoxLayout()
+        self.meetings_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.meetings_layout.setSpacing(0)
 
         self.meeting_empty_label = QLabel(
@@ -396,18 +398,18 @@ class HomeView(QWidget):
             )
             return
 
-        for meeting in meetings[:5]:
+        for meeting in meetings[:4]:
             row = QFrame()
             row.setObjectName("homeMeetingRow")
 
             row_layout = QHBoxLayout(row)
-            row_layout.setContentsMargins(5, 9, 5, 9)
+            row_layout.setContentsMargins(5, 4, 5, 4)
             row_layout.setSpacing(10)
 
             icon = QLabel("▤")
             icon.setObjectName("homeMeetingIcon")
             icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            icon.setFixedSize(38, 38)
+            icon.setFixedSize(32, 32)
 
             information_layout = QVBoxLayout()
             information_layout.setSpacing(3)
@@ -478,22 +480,32 @@ class HomeView(QWidget):
         return card
 
     def set_todos(self, todos):
-        """todos: danh sách (meeting_id, vị trí, công việc, tên cuộc họp)."""
+        """todos: (meeting_id, vị trí, công việc, tên cuộc họp) của toàn bộ lịch sử."""
         self.clear_layout(self.todos_layout)
         if not todos:
             label = QLabel("Chưa có công việc nào.")
             label.setObjectName("homeEmptyMessage")
             label.setMinimumHeight(115)
             self.todos_layout.addWidget(label)
-        for meeting_id, index, item, title in todos[:6]:
-            text = str(item.get("task", ""))
-            box = QCheckBox(text if len(text) <= 48 else text[:47] + "…")
-            box.setToolTip(" · ".join(str(x) for x in (
-                text, item.get("assignee"), item.get("deadline"), title) if x))
-            box.setChecked(bool(item.get("done")))
-            box.clicked.connect(
-                lambda checked, m=meeting_id, i=index: self.todo_toggled.emit(m, i, checked))
-            self.todos_layout.addWidget(box)
+            return
+        page = QWidget()
+        column = QVBoxLayout(page)
+        column.setContentsMargins(0, 0, 6, 0)
+        for heading, done in (("Chưa làm ({})", False), ("Đã làm ({})", True)):
+            group = [t for t in todos if bool(t[2].get("done")) == done]
+            label = QLabel(heading.format(len(group)))
+            label.setObjectName("sectionTitle")
+            column.addWidget(label)
+            for meeting_id, index, item, title in group:
+                column.addWidget(todo_row(
+                    item, lambda on, m=meeting_id, i=index: self.todo_toggled.emit(m, i, on), title))
+        column.addStretch()
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setMinimumHeight(180)
+        scroll.setObjectName("todoScroll")
+        scroll.setWidget(page)
+        self.todos_layout.addWidget(scroll, 1)
 
     def clear_layout(self, layout):
         while layout.count():

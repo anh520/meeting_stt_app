@@ -81,6 +81,8 @@ class _Vietnamese(QTranslator):
         return False
 
     def translate(self, context, source, disambiguation=None, n=-1):
+        if store.value("ui_language", "vi") == "en":
+            return source
         return self.WORDS.get(source, "")
 
 

@@ -88,6 +88,7 @@ class SpeakerInput(QLineEdit):
 class UploadView(QWidget):
     """Giao diện tải tệp, nghe thử và gửi yêu cầu phiên âm."""
 
+    cancel_requested = Signal()
     transcribe_requested = Signal(str, str, object, str, int)
     # audio_path, meeting_title, language, model_size, speaker_count
 
@@ -357,6 +358,12 @@ class UploadView(QWidget):
 
         bottom.addWidget(self.status_label, 1)
         bottom.addWidget(self.transcribe_button)
+        self.delete_button = QPushButton("✕  Xóa tệp")
+        self.delete_button.setMinimumHeight(46)
+        self.delete_button.setEnabled(False)
+        self.delete_button.clicked.connect(self.delete_or_cancel)
+        bottom.addWidget(self.delete_button)
+        self.busy = False
         root.addLayout(bottom)
 
     def _field(self, label_text, widget):
@@ -418,6 +425,7 @@ class UploadView(QWidget):
         self.player.setSource(QUrl.fromLocalFile(self.selected_file))
 
         self.file_card.show()
+        self.delete_button.setEnabled(True)
         self.transcribe_button.setEnabled(True)
         self.status_label.setText("Đã chọn tệp. Hãy kiểm tra thông tin trước khi phiên âm.")
 
@@ -426,6 +434,26 @@ class UploadView(QWidget):
 
         if getattr(self, "auto_transcribe", False) and self.progress.isHidden():
             self.start_transcription()
+
+    def set_busy(self, busy):
+        """Đang phiên âm tệp này: nút xóa trở thành nút hủy."""
+        self.busy = busy
+        self.delete_button.setText("✕  Hủy phiên âm" if busy else "✕  Xóa tệp")
+        self.delete_button.setEnabled(busy or bool(self.selected_file))
+
+    def delete_or_cancel(self):
+        if self.busy:
+            self.cancel_requested.emit()
+            return
+        # Chỉ bỏ tệp khỏi trang này, không xóa tệp gốc trên máy.
+        self.stop_audio()
+        self.player.setSource(QUrl())
+        self.selected_file = None
+        self.file_card.hide()
+        self.title_input.setText("Cuộc họp mới")
+        self.transcribe_button.setEnabled(False)
+        self.delete_button.setEnabled(False)
+        self.status_label.setText("Vui lòng chọn một tệp âm thanh.")
 
     def play_audio(self):
         if not self.selected_file:

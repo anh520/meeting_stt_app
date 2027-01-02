@@ -29,3 +29,14 @@
 - `evaluation/` - đo WER
 - `tests/sample_audio/` - các file âm thanh thử nghiệm
 - `docs/` - báo cáo, slide, hướng dẫn cài đặt
+
+## Dữ liệu mẫu để kiểm thử (Testing)
+Thư mục `samples/` đã có sẵn dữ liệu để test nhanh các tính năng:
+- `samples/hop_mau.wav`: File ghi âm mẫu để test chức năng chuyển giọng nói thành văn bản (STT).
+- `samples/hop_mau_ref.txt`: Văn bản chuẩn dùng để kiểm tra độ chính xác (WER).
+- `samples/ket_qua_mau.docx`: Biên bản họp mẫu được xuất từ hệ thống.
+
+### Cách chạy nhanh
+1. Cài đặt thư viện: `pip install -r requirements.txt`
+2. Chạy ứng dụng: `python main.py`
+3. Chọn file `samples/hop_mau.wav` để thử nghiệm nhận diện và xuất báo cáo.

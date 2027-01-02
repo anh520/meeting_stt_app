@@ -59,7 +59,7 @@ class MeetingSummarizer:
 
         self.client = genai.Client(api_key=api_key)
 
-    def analyze(self, transcript, participants=None):
+    def analyze(self, transcript, participants=None, language="vi"):
         """
         Phân tích bản phiên âm. `participants` (không bắt buộc) là danh sách
         người tham gia; khi có, AI được dặn dùng đúng tên trong danh sách
@@ -97,6 +97,16 @@ Không bịa đặt thông tin.
 """
 
         
+        # Ngôn ngữ của bản tóm tắt đi theo ngôn ngữ giao diện.
+        if language == "en":
+            instructions = instructions.replace("bằng tiếng Việt", "bằng tiếng Anh")
+            instructions = instructions.replace(
+                "Toàn bộ kết quả sử dụng tiếng Việt.",
+                "Write the summary, key points, tasks and deadlines entirely "
+                "in English, even if the transcript is in another language. "
+                "Keep people's names unchanged."
+            )
+
         response = None
         max_attempts = 4
 

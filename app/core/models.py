@@ -168,6 +168,9 @@ class Meeting:
         default_factory=list
     )
 
+    # Loại cuộc họp: Công việc, Buổi học, ...
+    tag: str = ""
+
     # Thành phần tham dự (người dùng nhập; xem app/core/participants.py)
     participants: list[Participant] = field(
         default_factory=list
@@ -203,6 +206,7 @@ class Meeting:
                 for segment in self.segments
             ],
             "edited_transcript": self.edited_transcript,
+            "tag": self.tag,
             "summary": self.summary,
             "key_points": self.key_points,
             "action_items": self.action_items,
@@ -232,6 +236,9 @@ class Meeting:
         meeting.edited_transcript = data.get("edited_transcript")
 
         # Khôi phục kết quả phân tích AI
+        meeting.tag = data.get("tag", "")
+        if meeting.tag == "Buổi học":  # đã gộp vào "Học tập"
+            meeting.tag = "Học tập"
         meeting.summary = data.get("summary", "")
         meeting.key_points = data.get("key_points", [])
         meeting.action_items = data.get("action_items", [])

@@ -1219,3 +1219,37 @@ QMessageBox QPushButton:default { background: #3A36D6; color: #FFFFFF; border-co
 /* ===== Bố cục gọn cho trang Ghi âm ===== */
 #liveContentCard QLineEdit { min-height: 22px; padding: 5px 10px; }
 #stepButton { padding: 0; min-width: 40px; max-width: 40px; min-height: 40px; font-size: 18px; }
+
+/* ===== Ô chọn và thanh cuộn gọn gàng ===== */
+QComboBox::drop-down, QDateEdit::drop-down {
+    subcontrol-origin: padding; subcontrol-position: center right;
+    width: 30px; border: none; background: transparent;
+}
+QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; border: none; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px; border: none; }
+QScrollBar::handle { background: rgba(128,128,160,110); border-radius: 3px; min-height: 30px; min-width: 30px; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; border: none; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+QComboBox::down-arrow, QDateEdit::down-arrow { image: url(app/ui/arrow.svg); width: 12px; height: 8px; }
+QPushButton#cardLink { background: transparent; border: none; padding: 2px 4px; min-height: 22px; color: #3A36D6; font-weight: bold; }
+QComboBox#tagCombo { min-height: 22px; padding: 3px 10px; border-radius: 14px; }
+HistoryView QDateEdit { min-width: 130px; }
+
+#todoScroll, #todoScroll > QWidget > QWidget { background: #FFFFFF; border: none; }
+
+/* Mọi nút chính/phụ/dừng cùng một kiểu */
+QWidget QPushButton#primaryButton, QWidget QPushButton#secondaryButton, QWidget QPushButton#dangerButton {
+    border-radius: 9px; padding: 0 16px; font-size: 13px; font-weight: 600; min-height: 38px; max-height: 38px; }
+QWidget QPushButton#dangerButton { min-width: 46px; max-width: 46px; padding: 0; }
+#resultTitle { font-size: 12px; font-weight: bold; color: #15162B; }
+#taskScroll, #taskScroll > QWidget > QWidget { background: #FFFFFF; border: none; }
+
+#homeStatIcon_purple, #homeStatIcon_blue, #homeStatIcon_indigo, #homeStatIcon_green { border-radius: 22px; }
+#homeStatValue { font-size: 22px; }
+#filterChip { padding: 5px 10px; }
+HistoryView QComboBox, HistoryView QDateEdit { padding: 4px 6px; }
+
+#filterChip { border-radius: 11px; min-height: 16px; }
+#settingsCard QLineEdit { min-height: 20px; max-height: 22px; padding: 5px 10px; }
+
+#sidebarFooter { color: #15162B; font-size: 14px; font-weight: bold; }

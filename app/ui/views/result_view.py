@@ -5,6 +5,9 @@ from pathlib import Path
 from datetime import datetime
 from html import escape
 import re
+from PySide6.QtWidgets import QScrollArea
+from app.ui.widgets.task_editor import TaskEditor
+from app.ui.widgets.todo_row import todo_row
 from app.ui import theme
 from app.core.extras import export_pdf
 from app.core.exporter import Exporter
@@ -22,12 +25,14 @@ from app.ui.views.participants_widgets import (
 )
 from app.ui.workers import SummaryWorker
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtCore import Qt, Signal, QUrl
+from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
+from PySide6.QtWidgets import QSlider
+from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QTextEdit, QPushButton, QLineEdit,
-    QFrame, QScrollArea, QFileDialog, QMessageBox,
+    QFrame, QScrollArea, QFileDialog, QMessageBox, QComboBox, QMenu,
     QApplication, QSizePolicy
 )
 
@@ -37,6 +42,10 @@ from PySide6.QtWidgets import (
 # Dùng chung một hàm định dạng với trang Ghi âm (xem transcript_utils.py)
 # để mốc thời gian ở hai trang luôn giống nhau.
 format_time = format_timestamp
+
+
+def _icon(name):
+    return QIcon(str(Path(__file__).resolve().parents[1] / "icons" / f"{name}.svg"))
 
 
 def _readable(color):
@@ -85,24 +94,56 @@ class ResultView(QWidget):
         self.meta_label.setObjectName("pageSubtitle")
 
         root.addWidget(self.title_label)
-        root.addWidget(self.meta_label)
 
-        # Thành phần tham dự (một dòng; sửa bằng nút "Người tham gia")
-        self.participants_label = QLabel(participants_summary([]))
-        self.participants_label.setObjectName("pageSubtitle")
-        self.participants_label.setWordWrap(True)
+        meta_row = QHBoxLayout()
+        meta_row.setSpacing(6)
 
-        root.addWidget(self.participants_label)
+        def add_icon(name):
+            icon = QLabel()
+            icon.setPixmap(_icon(name).pixmap(16, 16))
+            meta_row.addWidget(icon)
+
+        add_icon("calendar")
+        meta_row.addWidget(self.meta_label)
+        meta_row.addSpacing(10)
+        add_icon("clock")
+        self.duration_label = QLabel("00:00")
+        self.duration_label.setObjectName("pageSubtitle")
+        meta_row.addWidget(self.duration_label)
+        meta_row.addSpacing(10)
+
+        # Bấm vào để sửa danh sách người tham gia
+        self.participants_button = QPushButton("Người tham gia")
+        self.participants_button.setObjectName("cardLink")
+        self.participants_button.setIcon(_icon("person"))
+        self.participants_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        meta_row.addWidget(self.participants_button)
+        meta_row.addSpacing(10)
+
+        # Loại cuộc họp: chọn sẵn hoặc tự gõ
+        self.tag_combo = QComboBox()
+        self.tag_combo.setObjectName("tagCombo")
+        self.tag_combo.setEditable(True)
+        self.tag_combo.setMinimumWidth(170)
+        for name, icon in (("", "tag"), ("Công việc", "work"), ("Học tập", "book"), ("Dự án", "folder"), ("Khác", "tag")):
+            self.tag_combo.addItem(_icon(icon), name)
+        self.tag_combo.lineEdit().setPlaceholderText("Chọn loại")
+        self.tag_combo.setEnabled(False)
+        self.tag_combo.activated.connect(lambda _: self.save_tag())
+        self.tag_combo.lineEdit().editingFinished.connect(self.save_tag)
+        meta_row.addWidget(self.tag_combo)
 
         # Thanh công cụ
-        toolbar = QHBoxLayout()
-        toolbar.setSpacing(8)
+        # Các nút nằm cùng hàng với thông tin cuộc họp, canh phải
+        toolbar = meta_row
+        toolbar.addStretch()
 
         self.copy_button = QPushButton("Sao chép")
-        self.pdf_button = QPushButton("PDF")
-        self.docx_button = QPushButton("Word")
-        self.srt_button = QPushButton(".srt")
-        self.participants_button = QPushButton("Người tham gia")
+        self.export_button = QPushButton("Xuất file")
+        export_menu = QMenu(self.export_button)
+        export_menu.addAction("Word (.docx)", lambda: self.export("docx"))
+        export_menu.addAction("SRT (.srt)", lambda: self.export("srt"))
+        self.export_button.setMenu(export_menu)
         self.assign_button = QPushButton("Gán người nói")
         self.edit_button = QPushButton("Chỉnh sửa")
         self.ai_button = QPushButton("Phân tích AI")
@@ -113,22 +154,51 @@ class ResultView(QWidget):
 
         for button in (
             self.copy_button,
-            self.pdf_button,
-            self.delete_button,
-            self.docx_button,
-            self.srt_button,
-            self.participants_button
+            self.export_button,
+            self.delete_button
         ):
             button.setObjectName("secondaryButton")
             toolbar.addWidget(button)
 
+        self.copy_button.setIcon(_icon("copy"))
+        self.export_button.setIcon(_icon("download"))
+        self.delete_button.setIcon(_icon("trash"))
+        self.ai_button.setIcon(_icon("spark"))
+        self.editing = set()
+        self.section_buttons = {}
+
         toolbar.addWidget(self.ai_button)
-        toolbar.addStretch()
 
         root.addLayout(toolbar)
 
-        # PDF chưa được triển khai trong Exporter
-        self.pdf_button.clicked.connect(lambda: self.export("pdf"))
+        # Trình phát lại bản ghi của cuộc họp
+        self.audio_output = QAudioOutput(self)
+        self.player = QMediaPlayer(self)
+        self.player.setAudioOutput(self.audio_output)
+
+        player_card = self.create_card()
+        player_row = QHBoxLayout(player_card)
+        player_row.setContentsMargins(14, 8, 14, 8)
+        player_row.setSpacing(12)
+        self.play_button = QPushButton("Phát")
+        self.play_button.setIcon(_icon("play"))
+        self.play_button.setObjectName("secondaryButton")
+        self.play_button.clicked.connect(self.toggle_playback)
+        self.position_slider = QSlider(Qt.Orientation.Horizontal)
+        self.position_slider.sliderMoved.connect(self.player.setPosition)
+        self.time_label = QLabel("00:00 / 00:00")
+        self.time_label.setObjectName("pageSubtitle")
+        player_row.addWidget(self.play_button)
+        player_row.addWidget(self.position_slider, 1)
+        player_row.addWidget(self.time_label)
+        root.addWidget(player_card)
+
+        self.player.positionChanged.connect(self._on_position)
+        self.player.durationChanged.connect(
+            lambda ms: self.position_slider.setRange(0, ms))
+        self.player.playbackStateChanged.connect(self._on_playback_state)
+        self._load_audio("")
+
 
         # Khu vực nội dung hai cột
         content_layout = QHBoxLayout()
@@ -145,11 +215,11 @@ class ResultView(QWidget):
         summary_card = self.create_card()
 
         summary_layout = QVBoxLayout(summary_card)
-        summary_layout.setContentsMargins(18, 16, 18, 16)
-        summary_layout.setSpacing(10)
+        summary_layout.setContentsMargins(18, 8, 18, 14)
+        summary_layout.setSpacing(6)
 
         summary_title = QLabel("Tóm tắt")
-        summary_title.setObjectName("cardTitle")
+        summary_title.setObjectName("resultTitle")
 
         self.summary_text = QTextEdit()
         self.summary_text.setObjectName("summaryText")
@@ -160,18 +230,18 @@ class ResultView(QWidget):
             "sau khi hoàn thành chức năng xử lý."
         )
 
-        summary_layout.addWidget(summary_title)
+        summary_layout.addLayout(self._section_header("summary", summary_title))
         summary_layout.addWidget(self.summary_text)
 
         # Card điểm chính
         points_card = self.create_card()
 
         points_layout = QVBoxLayout(points_card)
-        points_layout.setContentsMargins(18, 16, 18, 16)
-        points_layout.setSpacing(10)
+        points_layout.setContentsMargins(18, 8, 18, 14)
+        points_layout.setSpacing(6)
 
         points_title = QLabel("Điểm chính")
-        points_title.setObjectName("cardTitle")
+        points_title.setObjectName("resultTitle")
 
         self.points_text = QTextEdit()
         self.points_text.setObjectName("summaryText")
@@ -181,18 +251,18 @@ class ResultView(QWidget):
             "Các ý chính của cuộc họp sẽ được hiển thị tại đây."
         )
 
-        points_layout.addWidget(points_title)
+        points_layout.addLayout(self._section_header("points", points_title))
         points_layout.addWidget(self.points_text)
 
         # Card việc cần làm
         tasks_card = self.create_card()
 
         tasks_layout = QVBoxLayout(tasks_card)
-        tasks_layout.setContentsMargins(18, 16, 18, 16)
-        tasks_layout.setSpacing(10)
+        tasks_layout.setContentsMargins(18, 8, 18, 14)
+        tasks_layout.setSpacing(6)
 
         tasks_title = QLabel("Việc cần làm")
-        tasks_title.setObjectName("cardTitle")
+        tasks_title.setObjectName("resultTitle")
 
         self.tasks_text = QTextEdit()
         self.tasks_text.setObjectName("summaryText")
@@ -203,8 +273,25 @@ class ResultView(QWidget):
             "sẽ được hiển thị tại đây."
         )
 
-        tasks_layout.addWidget(tasks_title)
+        tasks_layout.addLayout(self._section_header("tasks", tasks_title))
         tasks_layout.addWidget(self.tasks_text)
+        self.tasks_list = QWidget()
+        self.tasks_list_layout = QVBoxLayout(self.tasks_list)
+        self.tasks_list_layout.setContentsMargins(0, 0, 0, 0)
+        self.task_editor = TaskEditor()
+        page = QWidget()
+        page_layout = QVBoxLayout(page)
+        page_layout.setContentsMargins(0, 0, 0, 0)
+        page_layout.addWidget(self.tasks_list)
+        page_layout.addWidget(self.task_editor)
+        page_layout.addStretch()
+        self.tasks_scroll = QScrollArea()
+        self.tasks_scroll.setObjectName("taskScroll")
+        self.tasks_scroll.setWidgetResizable(True)
+        self.tasks_scroll.setMinimumHeight(230)
+        self.tasks_scroll.setWidget(page)
+        self.tasks_scroll.hide()
+        tasks_layout.addWidget(self.tasks_scroll)
 
         left_column.addWidget(summary_card)
         left_column.addWidget(points_card)
@@ -282,14 +369,6 @@ class ResultView(QWidget):
 
         self.copy_button.clicked.connect(self.copy_text)
         self.ai_button.clicked.connect(self.start_ai_analysis)
-
-        self.srt_button.clicked.connect(
-            lambda: self.export("srt")
-        )
-
-        self.docx_button.clicked.connect(
-            lambda: self.export("docx")
-        )
 
         self.edit_button.clicked.connect(
             self.toggle_edit
@@ -496,13 +575,15 @@ class ResultView(QWidget):
 
         self.meeting = meeting
         self.setEnabled(True)
-        self.pdf_button.setEnabled(meeting is not None)
+        self._load_audio(meeting.audio_path)
+        self._end_results_edit()
+        self._set_sections_enabled(self.summary_worker is None)
+        self.tag_combo.setEnabled(True)
+        self.tag_combo.setCurrentText(meeting.tag)
         self.is_editing = False
 
         self._speaker_colors = speaker_color_map(meeting.participants)
-        self.participants_label.setText(
-            participants_summary(meeting.participants)
-        )
+        self._show_participants()
 
         self.title_label.setText(meeting.title)
 
@@ -515,11 +596,8 @@ class ResultView(QWidget):
         except (ValueError, TypeError):
             date_text = str(meeting.created_at or "")
 
-        self.meta_label.setText(
-            f"{date_text}   ·   "
-            f"{format_time(meeting.duration)}   ·   "
-            f"{len(meeting.segments)} đoạn phiên âm"
-        )
+        self.meta_label.setText(date_text)
+        self.duration_label.setText(format_time(meeting.duration))
 
         
         self._render_transcript()
@@ -570,8 +648,7 @@ class ResultView(QWidget):
     def _set_buttons_enabled(self, enabled):
 
         self.copy_button.setEnabled(enabled)
-        self.srt_button.setEnabled(enabled)
-        self.docx_button.setEnabled(enabled)
+        self.export_button.setEnabled(enabled)
         self.edit_button.setEnabled(enabled)
 
     def _update_participant_controls(self):
@@ -872,6 +949,192 @@ class ResultView(QWidget):
             )
 
 
+    def save_tag(self):
+        tag = self.tag_combo.currentText().strip()
+        if self.meeting is None or tag == self.meeting.tag:
+            return
+        self.meeting.tag = tag
+        self._save_meeting()
+
+    def _save_meeting(self):
+        try:
+            Storage.save(self.meeting)
+        except Exception as error:
+            QMessageBox.warning(self, "Lỗi lưu cuộc họp", str(error))
+            return False
+        self.meeting_saved.emit(self.meeting)
+        return True
+
+    def _result_boxes(self):
+        return (self.summary_text, self.points_text, self.tasks_text)
+
+    def _load_audio(self, path):
+        found = bool(path) and Path(path).is_file()
+        url = QUrl.fromLocalFile(str(Path(path).resolve())) if found else QUrl()
+        # Lưu lại cuộc họp đang mở thì không ngắt đoạn đang nghe.
+        if found and self.player.source() == url:
+            return
+        self.player.stop()
+        self.player.setSource(url)
+        self.play_button.setEnabled(found)
+        self.position_slider.setEnabled(found)
+        self.position_slider.setValue(0)
+        self.time_label.setText(
+            "00:00 / 00:00" if found else "Không có tệp âm thanh")
+
+    def toggle_playback(self):
+        if self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
+            self.player.pause()
+        else:
+            self.player.play()
+
+    def _on_playback_state(self, state):
+        playing = state == QMediaPlayer.PlaybackState.PlayingState
+        self.play_button.setText("Dừng" if playing else "Phát")
+        self.play_button.setIcon(_icon("pause" if playing else "play"))
+
+    def _on_position(self, ms):
+        if not self.position_slider.isSliderDown():
+            self.position_slider.setValue(ms)
+        self.time_label.setText(
+            f"{format_time(ms / 1000)} / {format_time(self.player.duration() / 1000)}")
+
+    def hideEvent(self, event):
+        # Rời trang thì tạm dừng phát.
+        self.player.pause()
+        super().hideEvent(event)
+
+    def _section_header(self, key, title):
+        row = QHBoxLayout()
+        row.addWidget(title)
+        row.addStretch()
+        button = QPushButton("Chỉnh sửa")
+        button.setObjectName("cardLink")
+        button.setIcon(_icon("pencil"))
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setEnabled(False)
+        button.clicked.connect(lambda _=False, k=key: self.toggle_section(k))
+        self.section_buttons[key] = button
+        row.addWidget(button)
+        return row
+
+    def _show_participants(self):
+        people = self.meeting.participants
+        self.participants_button.setText(
+            f"{len(people)} người" if people else "Thêm người tham gia"
+        )
+        self.participants_button.setToolTip(participants_summary(people))
+
+    def _section_box(self, key):
+        return getattr(self, f"{key}_text")
+
+    def _set_sections_enabled(self, enabled):
+        for button in self.section_buttons.values():
+            button.setEnabled(enabled)
+
+    def _end_results_edit(self):
+        self.editing.clear()
+        for key, button in self.section_buttons.items():
+            self._section_box(key).setReadOnly(True)
+            button.setText("Chỉnh sửa")
+
+    @staticmethod
+    def _keep_done(old, new):
+        """Giữ dấu đã làm khi sửa hoặc phân tích lại."""
+        done = {a.get("task") for a in old or [] if a.get("done")}
+        return [dict(a, done=True) if a.get("task") in done else a for a in new]
+
+    def render_tasks(self):
+        """Danh sách có ô tích; ô chữ chỉ dùng khi đang sửa."""
+        while self.tasks_list_layout.count():
+            widget = self.tasks_list_layout.takeAt(0).widget()
+            if widget:
+                widget.hide()
+                widget.deleteLater()
+        items = (self.meeting.action_items if self.meeting else None) or []
+        editing = "tasks" in self.editing
+        self.tasks_text.setVisible(not items and not editing)
+        self.tasks_list.setVisible(bool(items) and not editing)
+        self.task_editor.setVisible(editing)
+        self.tasks_scroll.setVisible(bool(items) or editing)
+        for index, item in enumerate(items):
+            self.tasks_list_layout.addWidget(todo_row(
+                item, lambda done, i=index: self.set_task_done(i, done)))
+
+    def set_task_done(self, index, done):
+        self.meeting.action_items[index]["done"] = done
+        self._save_meeting()
+        self.render_tasks()
+
+    def toggle_section(self, key):
+        """Sửa riêng một ô: tóm tắt, điểm chính hoặc việc cần làm."""
+        meeting = self.meeting
+        if meeting is None or self.summary_worker is not None:
+            return
+        box = self._section_box(key)
+
+        if key not in self.editing:
+            if key == "summary":
+                text = meeting.summary or ""
+            elif key == "points":
+                text = "\n".join(meeting.key_points or [])
+            else:
+                text = "\n".join(
+                    " | ".join(str(item.get(k) or "")
+                               for k in ("task", "assignee", "deadline"))
+                    for item in meeting.action_items or []
+                )
+            box.setPlainText(text)
+            box.setReadOnly(False)
+            if key == "tasks":
+                self.tasks_list.hide()
+                box.show()
+            box.setFocus()
+            if key == "tasks":
+                self.task_editor.load(meeting.action_items)
+                box.hide()
+                self.tasks_list.hide()
+                self.task_editor.show()
+                self.tasks_scroll.show()
+            self.editing.add(key)
+            self.section_buttons[key].setText("Lưu")
+            self.ai_button.setEnabled(False)
+            if key == "tasks":
+                self.transcript_hint.setText(
+                    "Nhập công việc, người phụ trách, hạn hoàn thành rồi bấm Lưu."
+                )
+            return
+
+        if key == "tasks":
+            box.setPlainText(self.task_editor.text())
+        text = box.toPlainText()
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        if key == "summary":
+            meeting.summary = text.strip()
+        elif key == "points":
+            meeting.key_points = [
+                line.lstrip("•").strip() for line in lines if line.lstrip("•").strip()
+            ]
+        else:
+            items = []
+            for line in lines:
+                parts = [p.strip() for p in line.split("|", 2)] + ["", ""]
+                items.append(dict(zip(("task", "assignee", "deadline"), parts)))
+            meeting.action_items = self._keep_done(meeting.action_items, items)
+
+        if not self._save_meeting():
+            return
+        self.editing.discard(key)
+        box.setReadOnly(True)
+        self.section_buttons[key].setText("Chỉnh sửa")
+        # Vẽ lại nhưng giữ nguyên chữ ở các ô đang sửa dở.
+        drafts = {k: self._section_box(k).toPlainText() for k in self.editing}
+        self.display_ai_results()
+        for k, draft in drafts.items():
+            self._section_box(k).setPlainText(draft)
+        self.ai_button.setEnabled(not self.editing)
+        self.transcript_hint.setText("Đã lưu kết quả.")
+
     def start_ai_analysis(self):
         """Bắt đầu phân tích nội dung cuộc họp bằng OpenAI."""
 
@@ -907,6 +1170,9 @@ class ResultView(QWidget):
             )
             return
 
+        self._end_results_edit()
+        self._set_sections_enabled(False)
+        self.tag_combo.setEnabled(False)
         self.ai_button.setEnabled(False)
         self.ai_button.setText("Đang phân tích...")
 
@@ -949,7 +1215,8 @@ class ResultView(QWidget):
         try:
             self.meeting.summary = result.get("summary", "")
             self.meeting.key_points = result.get("key_points", [])
-            self.meeting.action_items = result.get("action_items", [])
+            self.meeting.action_items = self._keep_done(
+                self.meeting.action_items, result.get("action_items", []))
 
             # Hiển thị kết quả lên giao diện.
             self.display_ai_results()
@@ -995,6 +1262,8 @@ class ResultView(QWidget):
         self.ai_button.setText("Phân tích AI")
 
         self.summary_worker = None
+        self._set_sections_enabled(self.meeting is not None)
+        self.tag_combo.setEnabled(self.meeting is not None)
 
     def display_ai_results(self):
         """Hiển thị tóm tắt, điểm chính và công việc."""
@@ -1042,3 +1311,4 @@ class ResultView(QWidget):
             tasks_text = "Chưa có công việc cần làm."
 
         self.tasks_text.setPlainText(tasks_text)
+        self.render_tasks()

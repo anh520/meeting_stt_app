@@ -8,6 +8,7 @@ from PySide6.QtCore import QThread, Signal
 from app.core.live_chunker import SpeechChunker
 from app.core.transcriber import Transcriber
 from app.core.summarizer import MeetingSummarizer
+from app.ui import i18n
 
 
 class LiveTranscriptionWorker(QThread):
@@ -210,6 +211,7 @@ class SummaryWorker(QThread):
         self.transcript = transcript
         # Người tham gia (không bắt buộc): giúp AI ghi đúng tên người phụ trách.
         self.participants = list(participants or [])
+        self.language = i18n.language()
 
     def run(self):
         try:
@@ -227,7 +229,8 @@ class SummaryWorker(QThread):
             # Gửi văn bản phiên âm đến OpenAI API.
             result = summarizer.analyze(
                 self.transcript,
-                participants=self.participants
+                participants=self.participants,
+                language=self.language
             )
 
             # Kiểm tra kết quả trả về.
